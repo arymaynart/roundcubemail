@@ -1939,8 +1939,7 @@ html.iframe #layout-content {
     }
 }
 
-.message-htmlpart,
-html.dark-mode .message-htmlpart {
+.message-htmlpart {
     background-color: transparent !important;
     color: var(--mf-text-primary) !important;
     border-radius: 0;
@@ -1948,68 +1947,139 @@ html.dark-mode .message-htmlpart {
     margin-top: 0;
 }
 
+// v2.12: no modo escuro, o HTML recebido fica numa folha clara, com as cores que o remetente
+// desenhou (como o Elastic, o Gmail e o Thunderbird). A v2.x clareava o texto e tentava adivinhar
+// os fundos brancos pelos atributos; nao via o fundo vindo do CSS do proprio e-mail e deixava
+// letra clara sobre cartao branco. Texto simples (.message-part) continua no tema escuro.
 html.dark-mode .message-htmlpart {
-    a {
-        color: var(--mf-accent-text);
+    background-color: #ffffff !important;
+    color: @md-creme-ink !important;
+    color-scheme: light;
+    border-radius: var(--mf-radius-lg);
+    padding: 14px 16px !important;
+    margin-top: 0.5rem;
+
+    a:not([style*="color"]) {
+        color: @md-accent-text-creme;
+    }
+}
+
+// v2.12: imagens anexadas. O Elastic usa caixas flutuantes de 47% x 250 px, que o cartao nao
+// continha: vazavam por cima da borda e colavam no fim da tela. Agora sao blocos pequenos dentro
+// do cartao; o martdesign.js agrupa todos num bloco com titulo ("3 imagens anexadas").
+#message-content {
+    display: flow-root;
+}
+
+#messagebody .mf-image-attachments {
+    clear: both;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--mf-border-subtle);
+}
+
+#messagebody .mf-image-attachments p.image-attachment {
+    width: auto;
+    margin: 0;
+}
+
+#messagebody .mf-image-attachments-title {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--mf-text-muted);
+}
+
+p.image-attachment,
+html.dark-mode p.image-attachment {
+    float: none;
+    display: inline-block;
+    position: relative;
+    width: 160px;
+    height: 140px;
+    min-width: 0;
+    min-height: 0;
+    margin: 0 10px 10px 0;
+    padding: 0;
+    vertical-align: top;
+    box-sizing: border-box;
+    border: 1px solid var(--mf-border-subtle);
+    border-radius: var(--mf-radius-md);
+    background-color: var(--mf-surface);
+    overflow: hidden;
+
+    @media screen and (max-width: @screen-width-xs) {
+        width: calc(50% - 8px);
+        margin: 0 6px 10px 0;
     }
 
-    // Lift dark-ink inline text (e.g. signatures/Outlook) on transparent dark card
-    :not([bgcolor]):not([style*="background"]) {
-        &[style*="color: #1a1a1a" i],
-        &[style*="color:#1a1a1a" i],
-        &[style*="color: rgb(26, 26, 26)" i],
-        &[style*="color: #000" i],
-        &[style*="color:#000" i],
-        &[style*="color: rgb(0, 0, 0)" i],
-        &[style*="color: #111" i],
-        &[style*="color:#111" i],
-        &[style*="color: #222" i],
-        &[style*="color:#222" i],
-        &[style*="color: #333" i],
-        &[style*="color:#333" i],
-        &[style*="color: black" i],
-        &[style*="color:black" i] {
-            color: var(--mf-text-primary) !important;
-        }
+    // miniatura sobre fundo claro neutro nos dois modos (logos com fundo transparente)
+    .image-link {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 88px;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: @md-creme-surface-alt;
+        border-bottom: 1px solid var(--mf-border-subtle);
 
-        &[style*="color: #5a5040" i],
-        &[style*="color:#5a5040" i],
-        &[style*="color: rgb(90, 80, 64)" i] {
-            color: var(--mf-text-body) !important;
+        img {
+            max-width: 88%;
+            max-height: 72px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
         }
     }
 
-    // Preserve dark ink inside newsletters that explicitly declare their own white surface
-    [bgcolor="#ffffff" i],
-    [bgcolor="#fff" i],
-    [bgcolor="white" i],
-    [style*="background-color: #fff" i],
-    [style*="background-color:#fff" i],
-    [style*="background-color: white" i],
-    [style*="background-color: rgb(255, 255, 255)" i],
-    [style*="background: #fff" i],
-    [style*="background:#fff" i],
-    [style*="background: white" i] {
-        color: #1a1a1a;
-
-        [style*="color: #1a1a1a" i],
-        [style*="color:#1a1a1a" i],
-        [style*="color: rgb(26, 26, 26)" i],
-        [style*="color: #000" i],
-        [style*="color:#000" i],
-        [style*="color: rgb(0, 0, 0)" i],
-        [style*="color: #111" i],
-        [style*="color: #222" i],
-        [style*="color: #333" i],
-        [style*="color: black" i] {
-            color: #1a1a1a !important;
-        }
+    span {
+        position: absolute;
+        padding: 0 8px;
+        font-size: 0.72rem;
+        line-height: 1.4;
+        white-space: nowrap;
+        color: var(--mf-text-muted);
     }
 
-    blockquote {
-        border-left-color: var(--mf-accent);
-        background-color: var(--mf-surface-alt);
+    .image-filename {
+        top: 94px;
+        left: 0;
+        right: 0;
+        padding-right: 8px;
+        overflow: hidden;
+        text-overflow: ellipsis;
         color: var(--mf-text-body);
+    }
+
+    .image-filesize {
+        top: auto;
+        bottom: 7px;
+        left: 0;
+        right: auto;
+    }
+
+    .attachment-links {
+        top: auto;
+        bottom: 5px;
+        left: auto;
+        right: 0;
+        width: auto;
+        padding: 0 4px;
+        text-align: right;
+
+        a {
+            padding: 0 4px;
+            line-height: 1.4;
+            color: var(--mf-accent-text);
+        }
     }
 }
 
