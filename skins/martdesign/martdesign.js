@@ -223,4 +223,22 @@
 	}
 
 	syncEditorFrames();
+
+	// v2.12: agrupa as imagens anexadas (p.image-attachment) num bloco com titulo, dentro do cartao
+	var groupImageAttachments = function () {
+		var body = document.getElementById('messagebody');
+		if (!body || body.querySelector('.mf-image-attachments')) return;
+		var items = body.querySelectorAll('p.image-attachment');
+		if (!items.length) return;
+		var box = document.createElement('div');
+		var title = document.createElement('p');
+		box.className = 'mf-image-attachments';
+		title.className = 'mf-image-attachments-title';
+		title.textContent = items.length === 1 ? '1 imagem anexada' : items.length + ' imagens anexadas';
+		box.appendChild(title);
+		items[0].parentNode.insertBefore(box, items[0]);
+		for (var i = 0; i < items.length; i++) box.appendChild(items[i]);
+	};
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', groupImageAttachments);
+	else groupImageAttachments();
 })();
