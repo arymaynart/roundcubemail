@@ -128,6 +128,47 @@ class rcube_sql_password
      *
      * @return string DSN string
      */
+    /**
+     * mARTdesign: reads the "must change password" mark of the account with password_must_change_query
+     * (e.g. "SELECT must_change_password FROM mailbox WHERE username=%u"), on the same database as
+     * password_query. Only %u is replaced. True for a non-empty value other than 0.
+     *
+     * @param string $username Username (in password_username_format)
+     *
+     * @return bool True if the account is marked, false otherwise (and on any error)
+     */
+    public function must_change($username)
+    {
+        $rcmail = rcmail::get_instance();
+
+        if (!($sql = (string) $rcmail->config->get('password_must_change_query'))) {
+            return false;
+        }
+
+        if ($dsn = $rcmail->config->get('password_db_dsn')) {
+            $db = rcube_db::factory(self::parse_dsn($dsn), '', false);
+            $db->set_debug((bool) $rcmail->config->get('sql_debug'));
+        } else {
+            $db = $rcmail->get_dbh();
+        }
+
+        if ($db->is_error()) {
+            rcube::raise_error('Password plugin: no database connection for password_must_change_query', true, false);
+            return false;
+        }
+
+        $res = $db->query(strtr($sql, ['%u' => $db->quote($username, 'text')]));
+
+        if ($db->is_error($res)) {
+            rcube::raise_error('Password plugin: password_must_change_query failed', true, false);
+            return false;
+        }
+
+        $row = $db->fetch_array($res);
+
+        return is_array($row) && isset($row[0]) && (string) $row[0] !== '' && (string) $row[0] !== '0';
+    }
+
     protected static function parse_dsn($dsn)
     {
         if (strpos($dsn, '%')) {

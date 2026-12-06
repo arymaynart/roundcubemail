@@ -1,0 +1,120 @@
+/* Barrinha de força da senha (mARTdesign): o mesmo desenho no Roundcube e no PostfixAdmin.
+   Medidas em px (a raiz é 14 px no webmail e 10 px no painel; em rem, o espaço mudaria entre os dois).
+   Cores das fichas dos temas: perigo #dc2626 / texto #b91c1c (escuro #f87171), sucesso #16a34a / texto #15803d. */
+.forca-senha {
+    margin: 8px 0 12px;
+}
+
+.forca-senha__trilho {
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(128, 128, 128, 0.25);
+    overflow: hidden;
+}
+
+.forca-senha__barra {
+    width: 0;
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.forca-senha--vermelho .forca-senha__barra { background-color: #dc2626; }
+.forca-senha--laranja .forca-senha__barra { background-color: #d97706; }
+.forca-senha--amarelo .forca-senha__barra { background-color: #e8b400; }
+.forca-senha--lima .forca-senha__barra { background-color: #8cc63f; }
+.forca-senha--verde .forca-senha__barra { background-color: #16a34a; }
+
+/* a lista é ajuda: cor de texto de apoio nos dois sistemas */
+.forca-senha__regras {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    font-size: 0.875em;
+    line-height: 1.4;
+    color: #5a5040;
+}
+
+.forca-senha__regras li {
+    position: relative;
+    margin: 2px 0;
+    padding-left: 1.4em;
+}
+
+/* as marcas são desenhadas aqui (não dependem da fonte instalada):
+   círculo vazio = falta; visto = cumprida (a forma muda, não só a cor) */
+.forca-senha__regras li::before {
+    content: "";
+    position: absolute;
+    left: 0.1em;
+    top: 0.35em;
+    width: 0.7em;
+    height: 0.7em;
+    box-sizing: border-box;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    opacity: 0.8;
+}
+
+.forca-senha__regras li.forca-senha__regra--ok::before {
+    left: 0.32em;
+    top: 0.2em;
+    width: 0.36em;
+    height: 0.68em;
+    border-width: 0 2px 2px 0;
+    border-color: #15803d;
+    border-radius: 0;
+    transform: rotate(45deg);
+    opacity: 1;
+}
+
+.forca-senha--alerta .forca-senha__regras li:not(.forca-senha__regra--ok) {
+    color: #b91c1c;
+    font-weight: 600;
+}
+
+.forca-senha--alerta .forca-senha__regras li:not(.forca-senha__regra--ok)::before {
+    opacity: 1;
+}
+
+/* textos só para leitor de tela */
+.forca-senha__estado,
+.forca-senha__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* temas escuros (webmail: html.dark-mode; painel: data-theme="carbono") */
+html.dark-mode .forca-senha__regras {
+    color: #d6d0be;
+}
+
+[data-theme="carbono"] .forca-senha__regras {
+    color: #a09880;
+}
+
+html.dark-mode .forca-senha__regras li.forca-senha__regra--ok::before {
+    border-color: #4ade80;
+}
+
+[data-theme="carbono"] .forca-senha__regras li.forca-senha__regra--ok::before {
+    border-color: #86efac;
+}
+
+html.dark-mode .forca-senha--alerta .forca-senha__regras li:not(.forca-senha__regra--ok),
+[data-theme="carbono"] .forca-senha--alerta .forca-senha__regras li:not(.forca-senha__regra--ok) {
+    color: #f87171;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .forca-senha__barra {
+        transition: none;
+    }
+}
