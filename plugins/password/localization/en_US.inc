@@ -40,3 +40,24 @@ $messages['passwdconstraintviolation'] = 'Password constraint violation. Passwor
 $messages['pwned_mustnotbedisclosed'] = 'Password must not be <a href="$href" target="_blank">commonly known</a>.';
 $messages['pwned_isdisclosed'] = 'This password is commonly known.';
 $messages['pwned_fetcherror'] = 'Failed to verify the password strength.';
+
+// mARTdesign: forced change (password set by the administrator) and rule-based policy ("regras" driver)
+$messages['adminsetpassword'] = 'Your password was set by the administrator. To continue, create a password of your own. In "Current Password", type the password you received.';
+$messages['forcedchangedone'] = 'Password created. If you use this e-mail in Outlook, on your phone or in another program, change the password there too.';
+$messages['regras_maiusculas'] = 'The password must contain at least $n uppercase letters.';
+$messages['regras_numeros'] = 'The password must contain at least $n digits.';
+$messages['regras_simbolos'] = 'The password must contain at least $n symbols (such as ! @ # $ %).';
+$messages['regras_falta'] = 'It must have at least';
+$messages['regras_e'] = 'and';
+$messages['regras_falta_length'] = '$n characters';
+$messages['regras_falta_upper'] = '$n uppercase letters';
+$messages['regras_falta_digits'] = '$n digits';
+$messages['regras_falta_symbols'] = '$n symbols';
+$messages['forca_length'] = 'At least $n characters';
+$messages['forca_upper'] = 'At least $n uppercase letters';
+$messages['forca_digits'] = 'At least $n digits';
+$messages['forca_symbols'] = 'At least $n symbols (such as ! @ # $ %)';
+$messages['forca_estado'] = 'Requirements met: %n of 4';
+$messages['forca_incompleta'] = 'The new password does not meet all the requirements in the list yet.';
+$messages['forca_ok'] = 'met:';
+$messages['forca_falta'] = 'missing:';

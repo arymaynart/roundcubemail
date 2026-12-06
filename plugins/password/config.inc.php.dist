@@ -23,6 +23,7 @@ $config['password_minimum_length'] = 8;
 // Require the new password to have at least the specified strength score.
 // Note: Password strength is scored from 1 (week) to 5 (strong).
 // Note: Some strength drivers (e.g. pwned) do not support full range.
+// Note: the "regras" driver (mARTdesign) scores 0 to 4, the number of rules met.
 $config['password_minimum_score'] = 0;
 
 // Enables logging of password changes into logs/password
@@ -44,6 +45,21 @@ $config['password_force_save'] = false;
 
 // Enables forcing new users to change their password at their first login.
 $config['password_force_new_user'] = false;
+
+// mARTdesign: query that reads the "must change password" mark of the account, on the
+// password database (password_db_dsn). Only %u is replaced. When set, every login reads the
+// mark: marked accounts can only open the password page until they create their own password,
+// and a stale forced flow is dropped when the mark is gone. The mark must be cleared by
+// password_query itself, e.g. "UPDATE mailbox SET password=%P, must_change_password=0 WHERE username=%u".
+// Example: 'SELECT must_change_password FROM mailbox WHERE username=%u'
+$config['password_must_change_query'] = '';
+
+// mARTdesign: minimums for the "regras" strength driver (password_strength_driver = 'regras',
+// with password_minimum_score = 4 to require the length and the three rules below).
+// Symbols are characters that are not letters, digits or spaces.
+$config['password_rules_min_upper'] = 2;
+$config['password_rules_min_digits'] = 2;
+$config['password_rules_min_symbols'] = 2;
 
 // Password hashing/crypting algorithm.
 // Possible options: des-crypt, ext-des-crypt, md5-crypt, blowfish-crypt,

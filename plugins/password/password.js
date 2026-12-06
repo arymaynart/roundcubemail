@@ -49,6 +49,12 @@ window.rcmail && rcmail.addEventListener('init', function (evt) {
                 input_newpasswd.focus();
                 return true;
             });
+        } else if (window.ForcaSenha && input_newpasswd && !ForcaSenha.segura(input_newpasswd)) {
+            // mARTdesign: the strength bar is not green yet (the server checks the same rules)
+            rcmail.alert_dialog(rcmail.get_label('forca_incompleta', 'password'), function () {
+                input_newpasswd.focus();
+                return true;
+            });
         } else {
             rcmail.gui_objects.passform.submit();
         }

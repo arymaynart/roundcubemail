@@ -78,14 +78,21 @@ class password extends rcube_plugin
             $this->register_action('plugin.password-save', [$this, 'password_save']);
         }
 
-        if ($this->rc->config->get('password_force_new_user')) {
+        $force_new_user = (bool) $this->rc->config->get('password_force_new_user');
+        // mARTdesign: the "must change password" mark lives in the mail accounts database (PostfixAdmin).
+        // With password_must_change_query set, login_after() reads it and uses the same forced flow.
+        $must_change = (string) $this->rc->config->get('password_must_change_query') !== '';
+
+        if ($force_new_user || $must_change) {
             if ($this->rc->config->get('newuserpassword') && $this->check_host_login_exceptions()) {
                 if (!($this->rc->task == 'settings' && str_starts_with($this->rc->action, 'plugin.password'))) {
                     $this->rc->output->command('redirect', '?_task=settings&_action=plugin.password&_first=1', false);
                 }
             }
 
-            $this->add_hook('user_create', [$this, 'user_create']);
+            if ($force_new_user) {
+                $this->add_hook('user_create', [$this, 'user_create']);
+            }
             $this->add_hook('login_after', [$this, 'login_after']);
         }
     }
@@ -111,7 +118,9 @@ class password extends rcube_plugin
         $this->rc->output->set_pagetitle($this->gettext('changepasswd'));
 
         if (rcube_utils::get_input_value('_first', rcube_utils::INPUT_GET)) {
-            $this->rc->output->command('display_message', $this->gettext('firstloginchange'), 'notice');
+            // mARTdesign: a password defined by the admin has its own message
+            $first = $this->rc->config->get('newuserpassword_reason') === 'admin' ? 'adminsetpassword' : 'firstloginchange';
+            $this->rc->output->command('display_message', $this->gettext($first), 'notice', 15000);
         } elseif (!empty($_SESSION['password_expires'])) {
             if ($_SESSION['password_expires'] == 1) {
                 $this->rc->output->command('display_message', $this->gettext('passwdexpired'), 'error');
@@ -162,7 +171,10 @@ class password extends rcube_plugin
             $this->rc->output->command('display_message', $this->gettext('passwordinconsistency'), 'error');
         } elseif ($confirm && ($res = $this->_compare($sesspwd, $curpwd, PASSWORD_COMPARE_CURRENT))) {
             $this->rc->output->command('display_message', $res, 'error');
-        } elseif ($required_length && strlen($newpwd) < $required_length) {
+        } elseif ($required_length && strlen($newpwd) < $required_length
+            && $this->rc->config->get('password_strength_driver') !== 'regras'
+        ) {
+            // mARTdesign: with the "regras" driver the length is one of its rules, in the same message as the others
             $res = $this->gettext(['name' => 'passwordshort', 'vars' => ['length' => $required_length]]);
             $this->rc->output->command('display_message', $res, 'error');
         } elseif ($res = $this->_check_strength($newpwd)) {
@@ -170,7 +182,9 @@ class password extends rcube_plugin
         } elseif (!$force_save && ($res = $this->_compare($sesspwd, $newpwd, PASSWORD_COMPARE_NEW))) {
             $this->rc->output->command('display_message', $res, 'error');
         } elseif (!($res = $this->_save($curpwd, $newpwd))) {
-            $this->rc->output->command('display_message', $this->gettext('successfullysaved'), 'confirmation');
+            // mARTdesign: after a forced change, remind the user to update the other devices
+            $saved = $this->rc->config->get('newuserpassword') ? 'forcedchangedone' : 'successfullysaved';
+            $this->rc->output->command('display_message', $this->gettext($saved), 'confirmation', $saved == 'forcedchangedone' ? 15000 : null);
 
             // allow additional actions after password change (e.g. reset some backends)
             $plugin = $this->rc->plugins->exec_hook('password_change', [
@@ -182,7 +196,7 @@ class password extends rcube_plugin
             $_SESSION['password'] = $this->rc->encrypt($plugin['new_pass']);
 
             if ($this->rc->config->get('newuserpassword')) {
-                $this->rc->user->save_prefs(['newuserpassword' => false]);
+                $this->rc->user->save_prefs(['newuserpassword' => false, 'newuserpassword_reason' => null]);
             }
             // Log password change
             if ($this->rc->config->get('password_log')) {
@@ -240,7 +254,9 @@ class password extends rcube_plugin
         ]);
 
         $table->add('title', html::label($field_id, rcube::Q($this->gettext('newpasswd'))));
-        $table->add(null, $input_newpasswd->show());
+        // mARTdesign: with the "regras" strength driver, the strength bar and the rule list go right under the field
+        $forca = $this->forca_senha($field_id);
+        $table->add(null, $input_newpasswd->show() . $forca);
 
         // show confirm password selection
         $field_id = 'confpasswd';
@@ -257,14 +273,14 @@ class password extends rcube_plugin
         $rules = '';
 
         $required_length = (int) $this->rc->config->get('password_minimum_length', 8);
-        if ($required_length > 0) {
+        if ($required_length > 0 && $forca === '') {
             $rules .= html::tag('li', ['class' => 'required-length d-block'], $this->gettext([
                 'name' => 'passwordshort',
                 'vars' => ['length' => $required_length],
             ]));
         }
 
-        if ($msgs = $this->_strength_rules()) {
+        if ($forca === '' && ($msgs = $this->_strength_rules())) {
             foreach ($msgs as $msg) {
                 $rules .= html::tag('li', ['class' => 'strength-rule d-block'], $msg);
             }
@@ -304,6 +320,45 @@ class password extends rcube_plugin
             . html::div(['class' => 'box formcontainer scroller'],
                 html::div(['class' => 'boxcontent formcontent'], $form) . $form_buttons
             );
+    }
+
+    /**
+     * mARTdesign: the strength bar and the rule list (forca-senha.js/.css, the same in PostfixAdmin),
+     * only with the "regras" strength driver. The list is drawn here, so it shows even without JavaScript.
+     *
+     * @param string $field_id Id of the new password field
+     *
+     * @return string HTML (empty with other drivers)
+     */
+    private function forca_senha($field_id)
+    {
+        if ($this->rc->config->get('password_strength_driver') !== 'regras' || !$this->_load_driver('strength')) {
+            return '';
+        }
+
+        $min = rcube_regras_password::minimums();
+        $itens = '';
+        foreach (rcube_regras_password::RULES as $regra) {
+            $itens .= html::tag('li', ['data-regra' => $regra],
+                rcube::Q($this->gettext(['name' => 'forca_' . $regra, 'vars' => ['n' => $min[$regra]]])));
+        }
+
+        $this->include_script('forca-senha.js');
+        $this->include_stylesheet('forca-senha.css');
+        $this->rc->output->add_label('password.forca_incompleta');
+
+        return html::div([
+                'class' => 'forca-senha',
+                'data-forca-para' => $field_id,
+                'data-forca-min' => implode(',', array_map(static function ($r) use ($min) { return $min[$r]; }, rcube_regras_password::RULES)),
+                'data-forca-estado' => $this->gettext('forca_estado'),
+                'data-forca-ok' => $this->gettext('forca_ok'),
+                'data-forca-falta' => $this->gettext('forca_falta'),
+            ],
+            html::div(['class' => 'forca-senha__trilho', 'aria-hidden' => 'true'], html::div(['class' => 'forca-senha__barra'], ''))
+            . html::tag('ul', ['class' => 'forca-senha__regras', 'id' => 'ruleslist'], $itens)
+            . html::span(['class' => 'forca-senha__estado', 'aria-live' => 'polite'], '')
+        );
     }
 
     private function _compare($curpwd, $newpwd, $type)
@@ -455,8 +510,26 @@ class password extends rcube_plugin
 
     public function login_after($args)
     {
-        if ($this->newuser && $this->check_host_login_exceptions()) {
-            $this->rc->user->save_prefs(['newuserpassword' => true]);
+        if (!$this->check_host_login_exceptions()) {
+            return $args;
+        }
+
+        $reason = null;
+        if ($this->newuser && $this->rc->config->get('password_force_new_user')) {
+            $reason = 'new';
+        } elseif ((string) $this->rc->config->get('password_must_change_query') !== '') {
+            // mARTdesign: the database mark is the source of truth. Marked: force the change.
+            // Not marked: drop a forced flow left over from before (e.g. the user already chose
+            // a password elsewhere, or the "new user" forcing was switched off).
+            if ($this->must_change_marked()) {
+                $reason = 'admin';
+            } elseif ($this->rc->config->get('newuserpassword')) {
+                $this->rc->user->save_prefs(['newuserpassword' => false, 'newuserpassword_reason' => null]);
+            }
+        }
+
+        if ($reason) {
+            $this->rc->user->save_prefs(['newuserpassword' => true, 'newuserpassword_reason' => $reason]);
 
             $args['_task'] = 'settings';
             $args['_action'] = 'plugin.password';
@@ -464,6 +537,24 @@ class password extends rcube_plugin
         }
 
         return $args;
+    }
+
+    /**
+     * mARTdesign: is the account marked "must change password" in the mail accounts database?
+     * Reads password_must_change_query through the password driver; any error counts as "not marked"
+     * (the mail server itself still only accepts a marked password from the webmail).
+     *
+     * @return bool
+     */
+    private function must_change_marked()
+    {
+        $driver = $this->_load_driver();
+
+        if (!$driver || !method_exists($driver, 'must_change')) {
+            return false;
+        }
+
+        return (bool) $driver->must_change(self::username());
     }
 
     // Check if host and login is allowed to change the password, false = not allowed, true = not allowed
