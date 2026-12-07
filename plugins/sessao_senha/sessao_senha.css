@@ -1,0 +1,22 @@
+/**
+ * Session ends when the stored password is refused (mARTdesign): the "Log in again" link of the
+ * compose warning, on its own line with a 44 px target. Dark text underlined in the accent,
+ * as links on light text are in the martdesign skin.
+ *
+ * @license GNU GPLv3+
+ */
+#messagestack a.sessao-senha-entrar {
+    display: flex;
+    align-items: center;
+    width: max-content;
+    max-width: 100%;
+    min-height: 44px;
+    margin-top: 4px;
+    white-space: nowrap;
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--mf-accent, currentColor);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+}
