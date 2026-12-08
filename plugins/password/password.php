@@ -227,6 +227,8 @@ class password extends rcube_plugin
 
         $this->rc->output->set_env('product_name', $this->rc->config->get('product_name'));
         $this->rc->output->set_env('password_disabled', !empty($form_disabled));
+        // mARTdesign (07/12/2026): na troca obrigatória o tema não põe o "Cancelar" (skins/martdesign/martdesign.js)
+        $this->rc->output->set_env('password_forced', (bool) $this->rc->config->get('newuserpassword'));
 
         $table = new html_table(['cols' => 2, 'class' => 'propform']);
 

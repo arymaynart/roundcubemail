@@ -1,6 +1,9 @@
 /* Barrinha de força da senha (mARTdesign): o mesmo desenho no Roundcube e no PostfixAdmin.
    Medidas em px (a raiz é 14 px no webmail e 10 px no painel; em rem, o espaço mudaria entre os dois).
-   Cores das fichas dos temas: perigo #dc2626 / texto #b91c1c (escuro #f87171), sucesso #16a34a / texto #15803d. */
+   Cores: tokens dos temas (07/12/2026, livro da marca), com o valor do tema claro como reserva.
+   Forma (a barra, o visto) usa a cor cheia ou a barrinha; texto usa o -text do tema:
+   perigo #e5372a / texto #b91c1c (escuro #ff7a6e); alerta #b86e00; amarelo #e8b400 e lima #8cc63f
+   (decisão do Ary, 06/12/2026); sucesso #178f45 / texto #116b34 (escuro #4cc27a). */
 .forca-senha {
     margin: 8px 0 12px;
 }
@@ -19,11 +22,11 @@
     transition: width 0.2s ease, background-color 0.2s ease;
 }
 
-.forca-senha--vermelho .forca-senha__barra { background-color: #dc2626; }
-.forca-senha--laranja .forca-senha__barra { background-color: #d97706; }
-.forca-senha--amarelo .forca-senha__barra { background-color: #e8b400; }
-.forca-senha--lima .forca-senha__barra { background-color: #8cc63f; }
-.forca-senha--verde .forca-senha__barra { background-color: #16a34a; }
+.forca-senha--vermelho .forca-senha__barra { background-color: var(--mf-danger, #e5372a); }
+.forca-senha--laranja .forca-senha__barra { background-color: var(--mf-warning, #b86e00); }
+.forca-senha--amarelo .forca-senha__barra { background-color: var(--mf-forca-amarelo, #e8b400); }
+.forca-senha--lima .forca-senha__barra { background-color: var(--mf-forca-lima, #8cc63f); }
+.forca-senha--verde .forca-senha__barra { background-color: var(--mf-success, #178f45); }
 
 /* a lista é ajuda: cor de texto de apoio nos dois sistemas */
 .forca-senha__regras {
@@ -62,14 +65,14 @@
     width: 0.36em;
     height: 0.68em;
     border-width: 0 2px 2px 0;
-    border-color: #15803d;
+    border-color: var(--mf-success-text, #116b34);
     border-radius: 0;
     transform: rotate(45deg);
     opacity: 1;
 }
 
 .forca-senha--alerta .forca-senha__regras li:not(.forca-senha__regra--ok) {
-    color: #b91c1c;
+    color: var(--mf-danger-text, #b91c1c);
     font-weight: 600;
 }
 
@@ -100,17 +103,14 @@ html.dark-mode .forca-senha__regras {
     color: #a09880;
 }
 
-html.dark-mode .forca-senha__regras li.forca-senha__regra--ok::before {
-    border-color: #4ade80;
-}
-
+html.dark-mode .forca-senha__regras li.forca-senha__regra--ok::before,
 [data-theme="carbono"] .forca-senha__regras li.forca-senha__regra--ok::before {
-    border-color: #86efac;
+    border-color: var(--mf-success-text, #4cc27a);
 }
 
 html.dark-mode .forca-senha--alerta .forca-senha__regras li:not(.forca-senha__regra--ok),
 [data-theme="carbono"] .forca-senha--alerta .forca-senha__regras li:not(.forca-senha__regra--ok) {
-    color: #f87171;
+    color: var(--mf-danger-text, #ff7a6e);
 }
 
 @media (prefers-reduced-motion: reduce) {

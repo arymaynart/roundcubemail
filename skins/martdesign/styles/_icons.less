@@ -62,6 +62,7 @@
 @hi-x-mark:             url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='1.75' stroke='%23000'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M6 18L18 6M6 6l12 12'/%3E%3C/svg%3E");
 @hi-check:              url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='2' stroke='%23000'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M4.5 12.75l6 6 9-13.5'/%3E%3C/svg%3E");
 @hi-chevron-left:       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='1.75' stroke='%23000'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M15.75 19.5L8.25 12l7.5-7.5'/%3E%3C/svg%3E");
+@hi-arrow-left:         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='1.75' stroke='%23000'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18'/%3E%3C/svg%3E");  // 07/12/2026: "Voltar" da mensagem aberta em página inteira (martdesign.js, 5d)
 @hi-chevron-right:      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='1.75' stroke='%23000'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M8.25 4.5l7.5 7.5-7.5 7.5'/%3E%3C/svg%3E");
 @hi-chevron-down:       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='1.75' stroke='%23000'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19.5 8.25l-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
 @hi-chevron-up:         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='1.75' stroke='%23000'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M4.5 15.75l7.5-7.5 7.5 7.5'/%3E%3C/svg%3E");
@@ -133,6 +134,8 @@ html.dark-mode .md-login-theme-btn .md-theme-ico {
     &.info:before                   { .hi-mask(@hi-info-circle, 18px); }
     &.logout:before                 { .hi-mask(@hi-logout, 18px); }
     &.refresh:before                { .hi-mask(@hi-arrow-path, 18px); }
+    &.mf-voltar:before              { .hi-mask(@hi-arrow-left, 18px); }  // 07/12/2026: martdesign.js, 5d
+    &.mf-cancelar:before            { .hi-mask(@hi-x-mark, 18px); }  // 07/12/2026: "Cancelar" da barra de baixo ao escrever, em tela pequena (martdesign.js, 5a)
     &.reply:before                  { .hi-mask(@hi-reply, 18px); }
     &.reply-all:before,
     &.reply.all:before,

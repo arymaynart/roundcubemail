@@ -196,21 +196,44 @@
 			if (loginThemeLabel) {
 				loginThemeLabel.textContent = isDark ? 'Claro' : 'Escuro';
 			}
+			// o leitor de tela ouve para que modo o botão leva (o texto visível continua dentro do nome)
+			loginThemeBtn.setAttribute('aria-label', isDark ? 'Mudar para o tema claro' : 'Mudar para o tema escuro');
 			var logo = document.getElementById('logo');
 			if (logo) {
-				if (!logo.dataset.mdDefaultSrc) {
-					logo.dataset.mdDefaultSrc = logo.getAttribute('src') || '';
-				}
+				// 07/12/2026: as duas versões vêm explícitas do login.html (data-src-light e data-src-dark).
+				// Antes, a versão clara era a que estivesse no src quando este script rodava; como o ui.js do
+				// Elastic roda antes e já põe a escura quando a página abre no escuro, a volta ao claro
+				// repunha a escura até recarregar a página.
+				var lightSrc = logo.getAttribute('data-src-light') || logo.getAttribute('data-src-small');
 				var darkSrc = logo.getAttribute('data-src-dark');
-				if (isDark && darkSrc) {
-					logo.setAttribute('src', darkSrc);
-				} else if (logo.dataset.mdDefaultSrc) {
-					logo.setAttribute('src', logo.dataset.mdDefaultSrc);
+				var currentSrc = isDark && darkSrc ? darkSrc : lightSrc;
+				if (currentSrc) {
+					logo.setAttribute('src', currentSrc);
+					// O Elastic redesenha o logotipo ao redimensionar e na troca de tema do sistema (screen_logo,
+					// ui.js) com o modo que ele guarda, que este botão não atualiza. Por isso as entradas dele
+					// apontam sempre para a versão atual, e o vigia da classe do html (logo abaixo) corrige o
+					// logotipo quando o tema muda por fora do botão. Supõe, como hoje no login.html, small = light
+					// e small-dark = dark: se o celular ganhar um logotipo compacto, separar as entradas aqui.
+					if (window.rcmail && rcmail.env && rcmail.env.additional_logos) {
+						rcmail.env.additional_logos.dark = currentSrc;
+						rcmail.env.additional_logos.small = currentSrc;
+						rcmail.env.additional_logos['small-dark'] = currentSrc;
+					}
+					if (window.jQuery) {
+						window.jQuery(logo).data('src-default', currentSrc);
+					}
 				}
 			}
 		};
 
 		syncLoginThemeUI();
+
+		// Vigia da classe do html: quando o tema muda por fora do botão (o sistema em modo automático,
+		// que o Elastic segue), o logotipo e o rótulo acompanham. Só olha a classe, então o data-theme
+		// gravado aqui não dispara de novo.
+		if (window.MutationObserver) {
+			new MutationObserver(syncLoginThemeUI).observe(root, { attributes: true, attributeFilter: ['class'] });
+		}
 
 		loginThemeBtn.addEventListener('click', function () {
 			var nowDark = !root.classList.contains('dark-mode');
@@ -241,4 +264,148 @@
 	};
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', groupImageAttachments);
 	else groupImageAttachments();
+
+	// 5. Voltar e Cancelar (07/12/2026, pedido do Ary). No computador o Elastic esconde os botões de voltar (só
+	//    aparecem em tela pequena), e os formulários só têm "Salvar". Entram:
+	//    a) "Cancelar" ao lado de "Enviar", ao escrever ou responder: roda o comando "list" do próprio Roundcube, que
+	//       pergunta antes de descartar uma mensagem alterada e, em janela separada, fecha a janela;
+	//    b) "Cancelar" ao lado de "Salvar" nos formulários das configurações e dos contatos que abrem num quadro ao
+	//       lado da lista: fecha o quadro sem gravar, como o voltar do Elastic em tela pequena; no contato que já
+	//       existe, volta a mostrar o contato;
+	//    c) "Cancelar" nas três páginas de configuração que não abrem em quadro (senha, ausência, encaminhamento):
+	//       volta às Preferências. Na troca obrigatória de senha não entra (env.password_forced, plugin password);
+	//    d) "Voltar" na mensagem aberta em página inteira (duplo clique na lista), como primeiro botão da barra; em
+	//       tela pequena fica só o do Elastic.
+	//    Nada é gravado por estes botões. O alvo é o botão de gravar (classe "submit") fora da busca
+	//    (".searchoptions", como o próprio ui.js faz): assim o "Buscar" das Pastas e o "Editar" da ficha do contato
+	//    ficam de fora. O "Cancelar" herda o tabindex do botão ao lado (o "Enviar" tem tabindex 1). O Elastic
+	//    esconde botão com a classe "cancel" nos formulários (ui.js), por isso a classe aqui é "mf-cancelar".
+	if (window.rcmail && rcmail.addEventListener) {
+		var mfBotao = function (rotulo, aoClicar, vizinho) {
+			var b = document.createElement('button');
+			b.type = 'button';
+			b.className = 'btn btn-secondary mf-cancelar';
+			b.textContent = rotulo;
+			if (vizinho && vizinho.tabIndex > 0) b.tabIndex = vizinho.tabIndex;
+			b.addEventListener('click', function (e) {
+				e.preventDefault();
+				aoClicar();
+			});
+			return b;
+		};
+
+		// o quadro (iframe) do formulário se fecha pela página de fora, como o hide_content() do Elastic
+		var mfFecharQuadro = function () {
+			var p = window.parent, rc = p && p.rcmail;
+			if (!rc || p === window) return;
+			var modo = p.UI && p.UI.get_screen_mode ? p.UI.get_screen_mode() : 'large';
+			if ((modo === 'small' || modo === 'phone') && p.UI.show_list) {
+				p.UI.show_list(); // em tela pequena o show_list já fecha o quadro e desmarca a lista
+				return;
+			}
+			if (p.$) {
+				p.$('[data-list]', p.document.getElementById('layout-list') || p.document).each(function () {
+					var lista = rc[p.$(this).data('list')];
+					if (lista && lista.clear_selection) lista.clear_selection();
+					else if (lista && lista.select) lista.select();
+				});
+			}
+			rc.show_contentframe(false);
+		};
+
+		rcmail.addEventListener('init', function () {
+			var env = rcmail.env, quadro = rcmail.is_framed(), alvo, botao;
+			var rotulo = function (nome, reserva) {
+				var t = rcmail.get_label(nome);
+				return t && t !== nome ? t : reserva;
+			};
+
+			// a) escrever e responder
+			if (env.task === 'mail' && env.action === 'compose') {
+				var sair = function () { rcmail.command('list'); };
+				alvo = document.querySelector('.formbuttons button.send');
+				if (alvo && !alvo.parentNode.querySelector('.mf-cancelar')) {
+					botao = mfBotao(rotulo('cancel', 'Cancelar'), sair, alvo);
+					alvo.insertAdjacentElement('afterend', botao);
+				}
+				// em tela pequena o Elastic esconde o .formbuttons e leva o "Enviar" para a barra de baixo (ui.js,
+				// register_content_buttons): o "Cancelar" vai para lá também, no desenho dos vizinhos
+				var rodape = document.querySelector('.content-frame-navigation .buttons');
+				if (rodape && !rodape.querySelector('.mf-cancelar')) {
+					var n = document.createElement('a');
+					n.href = '#cancel';
+					n.className = 'button mf-cancelar';
+					n.setAttribute('role', 'button');
+					n.innerHTML = '<span class="inner"></span>';
+					n.firstChild.textContent = rotulo('cancel', 'Cancelar');
+					n.addEventListener('click', function (e) {
+						e.preventDefault();
+						sair();
+					});
+					rodape.appendChild(n);
+				}
+				return;
+			}
+
+			// d) mensagem aberta em página inteira
+			if (env.task === 'mail' && env.action === 'show' && !quadro) {
+				// o ui.js (toolbar_init) já trocou a barra do cabeçalho por <ul id="toolbar-menu"> com um <li> por botão
+				var barra = document.getElementById('toolbar-menu') || document.getElementById('messagetoolbar');
+				if (barra && !barra.querySelector('.mf-voltar')) {
+					var a = document.createElement('a');
+					a.href = '#back';
+					a.className = 'mf-voltar';
+					a.title = rotulo('back', 'Voltar');
+					a.innerHTML = '<span class="inner"></span>';
+					a.firstChild.textContent = rotulo('back', 'Voltar');
+					a.addEventListener('click', function (e) {
+						e.preventDefault();
+						if (env.extwin) rcmail.command('close');
+						else if (document.referrer && document.referrer.indexOf(location.origin) === 0 && history.length > 1) history.back();
+						else rcmail.command('list');
+					});
+					var item = a;
+					a.setAttribute('role', 'button');
+					if (barra.tagName === 'UL') {
+						item = document.createElement('li');
+						item.setAttribute('role', 'menuitem');
+						item.appendChild(a);
+					}
+					item.classList.add('hidden-small'); // em tela pequena fica o voltar do Elastic
+					barra.insertBefore(item, barra.firstChild);
+				}
+				return;
+			}
+
+			// b) e c) formulários das configurações e dos contatos
+			if (env.task !== 'settings' && env.task !== 'addressbook') return;
+			if (env.task === 'addressbook' && env.action !== 'edit' && env.action !== 'add') return;
+			if (env.task === 'settings' && env.action.indexOf('plugin.password') === 0 && env.password_forced) return;
+			if (!quadro && ['plugin.password', 'plugin.managesieve-vacation', 'plugin.managesieve-forward'].indexOf(env.action) < 0) return;
+			alvo = null;
+			var gravar = document.querySelectorAll('.formbuttons button.submit');
+			for (var i = 0; i < gravar.length && !alvo; i++) {
+				if (!gravar[i].closest('.searchoptions')) alvo = gravar[i];
+			}
+			if (!alvo || alvo.parentNode.querySelector('.mf-cancelar')) return;
+
+			if (quadro) {
+				botao = mfBotao(rotulo('cancel', 'Cancelar'), function () {
+					if (env.task === 'addressbook' && env.action === 'edit' && env.cid) {
+						// contato que já existe: volta a mostrar o contato, sem gravar
+						location.href = rcmail.url('show', { _source: env.source, _cid: env.cid, _framed: 1 });
+					} else {
+						mfFecharQuadro();
+					}
+				}, alvo);
+			} else if (env.task === 'settings') {
+				botao = mfBotao(rotulo('cancel', 'Cancelar'), function () {
+					location.href = rcmail.url('preferences');
+				}, alvo);
+			} else {
+				return;
+			}
+			alvo.insertAdjacentElement('afterend', botao);
+		});
+	}
 })();

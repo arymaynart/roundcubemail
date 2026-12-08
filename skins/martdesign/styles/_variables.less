@@ -60,15 +60,21 @@
 @md-carbono-border-row:     #242424;
 
 // Semantic
-@md-success:                #16a34a;
+// 07/12/2026: tons do livro da marca (design system); a cor cheia é igual nos dois temas. Onde o tema já
+// pintava texto com a cor cheia, continua assim (decisão do Ary: não trocar cor por conta de contraste).
+// Antes: #16a34a, #dc2626, #d97706 (cheios), #92400e (alerta no creme) e #4ade80, #f87171, #fbbf24 (carbono).
+@md-success:                #178f45;
 @md-success-text-creme:     #116b34;
-@md-success-text-carbono:   #4ade80;
-@md-danger:                 #dc2626;
+@md-success-text-carbono:   #4cc27a;
+@md-danger:                 #e5372a;
 @md-danger-text-creme:      #b91c1c;
-@md-danger-text-carbono:    #f87171;
-@md-warning:                #d97706;
-@md-warning-text-creme:     #92400e;
-@md-warning-text-carbono:   #fbbf24;
+@md-danger-text-carbono:    #ff7a6e;
+@md-warning:                #b86e00;
+@md-warning-text-creme:     #8a5200;
+@md-warning-text-carbono:   #f0a830;
+// Barrinha de força da senha (decisão do Ary, 06/12/2026): só forma, nunca texto.
+@md-forca-amarelo:          #e8b400;
+@md-forca-lima:             #8cc63f;
 @md-info:                   #2563eb;
 @md-info-text-carbono:      #60a5fa;
 
@@ -205,7 +211,7 @@
 @color-input-border-focus:                   @md-accent;
 @color-input-border-focus-shadow:            rgba(245, 71, 31, 0.22);
 @color-input-border-invalid:                 @md-danger;
-@color-input-border-invalid-shadow:          rgba(220, 38, 38, 0.22);
+@color-input-border-invalid-shadow:          rgba(229, 55, 42, 0.22);  // 07/12/2026: o vermelho do livro, como a borda
 @color-input-addon-background:               @md-creme-input;
 @color-recipient-input-border:               @md-creme-border;
 @color-recipient-input-background:           @md-creme-input;
@@ -225,7 +231,7 @@
 @color-btn-secondary:                        @md-creme-body;
 @color-btn-secondary-background:             @md-creme-sidebar;
 @color-btn-danger:                           #ffffff;
-@color-btn-danger-background:                @md-danger;
+@color-btn-danger-background:                @md-danger;  // 07/12/2026: vermelho cheio com texto branco (decisão do Ary)
 
 // Quota widget
 @color-quota-background:                     @md-creme-panel-header;
@@ -305,7 +311,7 @@
 @color-dark-btn:                             @md-carbono-ink;
 @color-dark-btn-primary-background:          @md-accent;
 @color-dark-btn-secondary-background:        @md-carbono-elevated;
-@color-dark-btn-danger-background:           @md-danger;
+@color-dark-btn-danger-background:           @md-danger;  // 07/12/2026: vermelho cheio com texto branco (decisão do Ary)
 
 @color-dark-dialog-overlay-background:       rgba(0, 0, 0, 0.68);
 @color-dark-popover-background:              @md-carbono-card;
