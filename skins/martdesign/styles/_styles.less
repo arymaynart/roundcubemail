@@ -659,11 +659,128 @@ html.dark-mode body.task-login {
         opacity: 0.95;
     }
 
-    .md-login-theme-btn {
+    // 22/12/2026: o seletor de idioma (plugin idioma_login) e o botão de tema dividem o canto
+    .md-login-tools {
         position: fixed;
         top: 20px;
         right: 24px;
         z-index: 10;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+
+        @media screen and (max-width: @screen-width-xs) {
+            right: 16px;
+        }
+
+        // tela baixa (celular deitado): o canto sai da posição fixa e fica acima do cartão
+        @media screen and (max-height: 480px) {
+            position: static;
+            align-self: flex-end;
+            margin: 0 0 12px;
+        }
+    }
+
+    @media screen and (max-height: 480px) {
+        #layout-content.martdesign-login-shell {
+            justify-content: safe center;
+        }
+    }
+
+    // seletor e "OK" num controle só (borda dividida, cantos de dentro retos): o OK é do idioma
+    .md-login-lang {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 0;
+
+        // o botão que aplica a escolha (sem envio ao mudar: pelo teclado, cada seta recarregaria a tela)
+        .md-login-lang-ok {
+            min-height: 44px;
+            min-width: 44px;
+            margin: 0 0 0 -1px;
+            padding: 0 12px;
+            border-radius: 0 10px 10px 0;
+            border: 1px solid var(--mf-border);
+            background-color: var(--mf-surface);
+            color: var(--mf-text-body);
+            font-size: 0.8125rem;
+            font-weight: 600;
+            line-height: 1;
+            cursor: pointer;
+            box-shadow: var(--mf-shadow-sm);
+
+            &:hover {
+                position: relative; // a borda do realce fica por cima da do vizinho
+                z-index: 1;
+                color: var(--mf-text-primary);
+                border-color: var(--mf-accent);
+                background-color: var(--mf-surface-hover);
+            }
+
+            &:focus-visible {
+                position: relative;
+                z-index: 1;
+                outline: 2px solid var(--mf-accent);
+                outline-offset: 2px;
+            }
+        }
+
+        // a regra geral do .custom-select usa !important em fundo, borda, cor e raio: aqui também, para o
+        // seletor ficar com a cara do botão de tema ao lado
+        select.custom-select {
+            width: auto;
+            max-width: 12rem;
+            min-height: 44px; // alvo de toque de 44 px, como o botão de tema
+            height: 44px;
+            padding: 0 2rem 0 0.875rem;
+            border-radius: 10px 0 0 10px !important;
+            border: 1px solid var(--mf-border) !important;
+            background-color: var(--mf-surface) !important;
+            color: var(--mf-text-body) !important;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: var(--mf-shadow-sm);
+            text-overflow: ellipsis;
+
+            &:hover {
+                position: relative; // a borda do realce fica por cima da do "OK" ao lado
+                z-index: 1;
+                color: var(--mf-text-primary) !important;
+                border-color: var(--mf-accent) !important;
+                background-color: var(--mf-surface-hover) !important;
+            }
+
+            &:focus-visible {
+                position: relative;
+                z-index: 1;
+                outline: 2px solid var(--mf-accent);
+                outline-offset: 2px;
+            }
+        }
+    }
+
+    // no celular, o botão de tema fica só com o ícone (o nome continua no aria-label), para o idioma
+    // padrão ("Portuguese (Brasil)") caber inteiro no seletor
+    @media screen and (max-width: @screen-width-xs) {
+        .md-login-theme-btn {
+            width: 44px;
+            padding: 0 !important;
+            justify-content: center;
+
+            .md-theme-label {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip: rect(0 0 0 0);
+                white-space: nowrap;
+            }
+        }
+    }
+
+    .md-login-theme-btn {
         display: inline-flex;
         align-items: center;
         gap: 8px;
