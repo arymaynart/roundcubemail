@@ -240,7 +240,9 @@ class rcube_sieve_forward extends rcube_sieve_engine
             $error = 'managesieve.saveerror';
         }
 
-        $this->rc->output->show_message($error, 'error');
+        if (!$this->policy_refused()) { // mARTdesign: the webmail permissions showed their message
+            $this->rc->output->show_message($error, 'error');
+        }
         $this->rc->output->send();
     }
 
@@ -289,6 +291,11 @@ class rcube_sieve_forward extends rcube_sieve_engine
                 if (count($parts) > 1) {
                     $this->forward['domain'] = array_pop($parts);
                     $this->forward['target'] = implode('@', $parts);
+                    // mARTdesign: a saved target outside the list is shown as it is, instead of
+                    // silently becoming an address of the first domain of the list
+                    if (!in_array($this->forward['domain'], $domains)) {
+                        $domain_select->add($this->forward['domain'], $this->forward['domain']);
+                    }
                 }
             }
         }

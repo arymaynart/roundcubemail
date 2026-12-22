@@ -248,9 +248,28 @@ class rcube_sieve_engine
                 'code' => 403,
                 'message' => "Unable to connect to managesieve on {$host}:{$port}",
             ], true, false);
+        } else {
+            // mARTdesign: webmail permissions (plugin politicas_webmail), checked on every save
+            // and activation, whatever the screen (forms, raw editor, import, Forward section)
+            $politicas = $this->rc->plugins->get_plugin('politicas_webmail');
+            if ($politicas && method_exists($politicas, 'sieve_checker')) {
+                $this->sieve->policy_check = $politicas->sieve_checker();
+            }
         }
 
         return $error;
+    }
+
+    /**
+     * mARTdesign: whether the last save or activation was refused by the webmail permissions
+     * (plugin politicas_webmail), which already showed their own message: the generic error
+     * message is then left out, so that the user sees one message, the one that explains.
+     *
+     * @return bool
+     */
+    protected function policy_refused()
+    {
+        return $this->sieve && $this->sieve->error() === rcube_sieve::ERROR_POLICY;
     }
 
     /**
@@ -320,7 +339,7 @@ class rcube_sieve_engine
                         if ($result === true) {
                             $this->rc->output->show_message('managesieve.filterdeleted', 'confirmation');
                             $this->rc->output->command('managesieve_updatelist', 'del', ['id' => $fid]);
-                        } else {
+                        } elseif (!$this->policy_refused()) {
                             $this->rc->output->show_message('managesieve.filterdeleteerror', 'error');
                         }
                     }
@@ -359,7 +378,7 @@ class rcube_sieve_engine
                         $this->rc->output->show_message('managesieve.moved', 'confirmation');
                         $this->rc->output->command('managesieve_updatelist', 'list',
                             ['list' => $result, 'clear' => true, 'set' => $to]);
-                    } else {
+                    } elseif (!$this->policy_refused()) {
                         $this->rc->output->show_message('managesieve.moveerror', 'error');
                     }
                 }
@@ -382,7 +401,7 @@ class rcube_sieve_engine
                         }
                         $this->rc->output->command('managesieve_updatelist', 'update',
                             ['id' => $fid, 'disabled' => $rule['disabled']]);
-                    } else {
+                    } elseif (!$this->policy_refused()) {
                         if ($rule['disabled']) {
                             $this->rc->output->show_message('managesieve.deactivateerror', 'error');
                         } else {
@@ -401,7 +420,7 @@ class rcube_sieve_engine
                         $this->rc->output->show_message('managesieve.setactivated', 'confirmation');
                         $this->rc->output->command('managesieve_updatelist', 'setact',
                             ['name' => $script_name, 'active' => true, 'all' => !$kep14]);
-                    } else {
+                    } elseif (!$this->policy_refused()) {
                         $this->rc->output->show_message('managesieve.setactivateerror', 'error');
                     }
                 } else {
@@ -521,7 +540,9 @@ class rcube_sieve_engine
             && $this->sieve->save_script($script_name, $_POST['rawsetcontent']);
 
         if ($result === false) {
-            $this->rc->output->show_message('managesieve.filtersaveerror', 'error');
+            if (!$this->policy_refused()) {
+                $this->rc->output->show_message('managesieve.filtersaveerror', 'error');
+            }
             $errorLines = $this->sieve->get_error_lines();
             if (count($errorLines) > 0) {
                 $this->rc->output->set_env('sieve_errors', $errorLines);
@@ -617,7 +638,7 @@ class rcube_sieve_engine
                 $this->rc->output->show_message('managesieve.setcreated', 'confirmation');
                 $this->rc->output->command('parent.managesieve_updatelist', 'setadd',
                     ['name' => $name, 'index' => $index]);
-            } elseif ($error) {
+            } elseif ($error && !$this->policy_refused()) {
                 $this->rc->output->show_message($error, 'error');
             }
         }
@@ -1054,7 +1075,9 @@ class rcube_sieve_engine
                         // force one of the configured domains
                         $domains = (array) $this->rc->config->get('managesieve_domains');
                         if (!empty($domains) && !empty($target)) {
-                            if (!$domain || !in_array($domain, $domains)) {
+                            // mARTdesign: a domain outside the list (a saved target, shown as it
+                            // is) is kept; the webmail permissions decide whether it may be saved
+                            if (!$domain) {
                                 $domain = $domains[0];
                             }
 
@@ -1235,7 +1258,7 @@ class rcube_sieve_engine
                         $this->rc->output->command('managesieve_dialog_close');
                         $this->rc->output->send('iframe');
                     }
-                } else {
+                } elseif (!$this->policy_refused()) {
                     $this->rc->output->show_message('managesieve.filtersaveerror', 'error');
                 }
             } else {
@@ -2296,6 +2319,11 @@ class rcube_sieve_engine
                 if (count($parts) > 1) {
                     $action['domain'] = array_pop($parts);
                     $action['target'] = implode('@', $parts);
+                    // mARTdesign: a saved target outside the list is shown as it is, instead of
+                    // silently becoming an address of the first domain of the list
+                    if (!in_array($action['domain'], $domains)) {
+                        $domain_select->add($action['domain'], $action['domain']);
+                    }
                 }
             }
         }
@@ -3418,6 +3446,13 @@ class rcube_sieve_engine
         }
 
         $this->sieve->script->content = $this->script;
+
+        // mARTdesign: a set that is going to be activated must pass the activation check of the
+        // webmail permissions before it is saved; otherwise the save would go through and the
+        // activation would be refused, leaving the set changed (the other rules disabled)
+        if ($activate_script && !$this->sieve->policy_allows_activation($this->sieve->script->as_text())) {
+            return false;
+        }
 
         // save the script
         $saved = $this->save_script($script_name);
