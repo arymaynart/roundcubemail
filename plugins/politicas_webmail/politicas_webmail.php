@@ -78,9 +78,9 @@ class politicas_webmail extends rcube_plugin
         $read_ok = true;
 
         try {
-            $dsn = (string) $rcmail->config->get('politicas_webmail_db_dsn');
+            $dsn = $this->db_dsn($rcmail);
             if ($dsn === '') {
-                throw new Exception('politicas_webmail_db_dsn is not configured');
+                throw new Exception('no access to the PostfixAdmin database (politicas_webmail_db_dsn, or the password plugin\'s password_db_dsn)');
             }
             $table = (string) $rcmail->config->get('politicas_webmail_table', 'webmail_policy');
 
@@ -89,7 +89,7 @@ class politicas_webmail extends rcube_plugin
             $driver = strtolower((string) strstr($dsn, ':', true)); // the same rule as rcube_db::factory()
             $driver = ['sqlite2' => 'sqlite', 'mysqli' => 'mysql'][$driver] ?? $driver;
             if ($driver === '' || !preg_match('/^[a-z0-9_]+$/', $driver) || !class_exists('rcube_db_' . $driver)) {
-                throw new Exception("politicas_webmail_db_dsn has an unknown driver: {$driver}");
+                throw new Exception("the database access has an unknown driver: {$driver}");
             }
 
             $db = rcube_db::factory($dsn, '', false);
@@ -128,6 +128,67 @@ class politicas_webmail extends rcube_plugin
         }
 
         return $this->policy = ['block' => $block, 'domains' => $domains, 'read_ok' => $read_ok];
+    }
+
+    /**
+     * The access to the PostfixAdmin database: politicas_webmail_db_dsn when set; otherwise the one
+     * the password plugin already uses to write passwords (password_db_dsn; decision of 22/12/2026:
+     * no MySQL account only for this). That is in the configuration only when the password plugin ran
+     * its init(), which it does not in AJAX and framed requests ($noajax, $noframe), where most of the
+     * checks of this plugin happen: so its configuration file is the usual source, read here in a
+     * scope of its own (nothing of it goes into the global configuration), from the plugin folder or,
+     * as the password plugin's load_config() also accepts, from config/password.inc.php. Variables in
+     * the host (%h...) are replaced as the password plugin does.
+     */
+    private function db_dsn(rcmail $rcmail): string
+    {
+        $dsn = (string) $rcmail->config->get('politicas_webmail_db_dsn');
+        if ($dsn === '') {
+            $dsn = (string) $rcmail->config->get('password_db_dsn');
+        }
+        if ($dsn === '') {
+            $file = (string) $rcmail->config->get('politicas_webmail_password_config', __DIR__ . '/../password/config.inc.php');
+            $dsn = self::dsn_from_file($file);
+        }
+        if ($dsn === '' && !$rcmail->config->get('politicas_webmail_password_config')) {
+            foreach ($rcmail->config->resolve_paths('password.inc.php') as $file) {
+                $dsn = self::dsn_from_file($file);
+                if ($dsn !== '') {
+                    break;
+                }
+            }
+        }
+
+        if (strpos($dsn, '%') !== false) {
+            $parsed = rcube_db::parse_dsn($dsn);
+            $host = rcube_utils::parse_host($parsed['hostspec']);
+            if ($host != $parsed['hostspec']) {
+                $dsn = str_replace('@' . $parsed['hostspec'], '@' . $host, $dsn);
+            }
+        }
+
+        return $dsn;
+    }
+
+    /**
+     * password_db_dsn from the password plugin's configuration file, or '' (no file, no value).
+     */
+    private static function dsn_from_file(string $file): string
+    {
+        if ($file === '' || !is_readable($file)) {
+            return '';
+        }
+        $config = [];
+        // like rcube_config::load_from_file(): anything the file prints (a blank line after the closing
+        // PHP tag, a BOM) is dropped, or it would break the AJAX answers and the headers
+        ob_start();
+        try {
+            include $file;
+        } finally {
+            ob_end_clean();
+        }
+
+        return (string) ($config['password_db_dsn'] ?? '');
     }
 
     /**
