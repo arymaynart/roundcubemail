@@ -34,6 +34,17 @@ class rcube_sieve
     public $script;           // rcube_sieve_script object
     public $current;          // name of currently loaded script
 
+    /**
+     * mARTdesign: optional check run before every save and activation (plugin
+     * politicas_webmail): function (string $script, callable $loader, ?string $name): ?string,
+     * which returns null when the script may be saved or activated. $loader($name) returns the
+     * text of a script of the user (for "include" and for the saved version of the script being
+     * saved), or false; $name is the script being saved, null on activation.
+     *
+     * @var callable|null
+     */
+    public $policy_check;
+
     public const ERROR_CONNECTION = 1;
     public const ERROR_LOGIN = 2;
     public const ERROR_NOT_EXISTS = 3; // script not exists
@@ -42,6 +53,7 @@ class rcube_sieve
     public const ERROR_DELETE = 6;     // script deletion
     public const ERROR_INTERNAL = 7;   // internal error
     public const ERROR_DEACTIVATE = 8; // script activation
+    public const ERROR_POLICY = 9;     // refused by $policy_check (mARTdesign)
     public const ERROR_OTHER = 255;    // other/unknown error
 
     /**
@@ -158,6 +170,10 @@ class rcube_sieve
             $script = '/* empty script */';
         }
 
+        if (!$this->policy_allows($script, $name)) {
+            return $this->_set_error(self::ERROR_POLICY);
+        }
+
         $result = $this->sieve->installScript($name, $script);
         if ($result instanceof \PEAR_Error) {
             return $this->_set_error(self::ERROR_INSTALL);
@@ -177,6 +193,10 @@ class rcube_sieve
 
         if (!$content) {
             $content = '/* empty script */';
+        }
+
+        if (!$this->policy_allows($content, $name)) {
+            return $this->_set_error(self::ERROR_POLICY);
         }
 
         $result = $this->sieve->installScript($name, $content);
@@ -202,6 +222,47 @@ class rcube_sieve
     }
 
     /**
+     * mARTdesign: whether $policy_check (if set) allows this script text
+     *
+     * @param string      $script Script text
+     * @param string|null $name   Name of the script being saved (null on activation)
+     *
+     * @return bool
+     */
+    private function policy_allows($script, $name = null)
+    {
+        if (!is_callable($this->policy_check)) {
+            return true;
+        }
+
+        $loader = function ($name) {
+            $text = $this->sieve->getScript($name);
+
+            return is_string($text) ? $text : false;
+        };
+
+        return call_user_func($this->policy_check, (string) $script, $loader, $name) === null;
+    }
+
+    /**
+     * mARTdesign: whether $policy_check (if set) would allow activating a set with this text.
+     * Sets ERROR_POLICY when not. Used before saving a set that is going to be activated, so that
+     * a refused activation does not leave the set changed.
+     *
+     * @param string $script Script text
+     *
+     * @return bool
+     */
+    public function policy_allows_activation($script)
+    {
+        if (!$this->policy_allows((string) $script, null)) {
+            return $this->_set_error(self::ERROR_POLICY);
+        }
+
+        return true;
+    }
+
+    /**
      * Returns the current error line within the saved sieve script
      */
     public function get_error_lines()
@@ -220,6 +281,13 @@ class rcube_sieve
 
         if (!$name) {
             $name = $this->current;
+        }
+
+        if (is_callable($this->policy_check)) {
+            $content = $this->sieve->getScript($name);
+            if (!is_string($content) || !$this->policy_allows($content)) {
+                return $this->_set_error(self::ERROR_POLICY);
+            }
         }
 
         $result = $this->sieve->setActive($name);

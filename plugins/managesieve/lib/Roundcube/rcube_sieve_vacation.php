@@ -327,7 +327,9 @@ class rcube_sieve_vacation extends rcube_sieve_engine
             $error = 'managesieve.saveerror';
         }
 
-        $this->rc->output->show_message($error, 'error');
+        if (!$this->policy_refused()) { // mARTdesign: the webmail permissions showed their message
+            $this->rc->output->show_message($error, 'error');
+        }
         $this->rc->output->send();
     }
 
@@ -487,6 +489,11 @@ class rcube_sieve_vacation extends rcube_sieve_engine
                 if (count($parts) > 1) {
                     $this->vacation['domain'] = array_pop($parts);
                     $this->vacation['target'] = implode('@', $parts);
+                    // mARTdesign: a saved target outside the list is shown as it is, instead of
+                    // silently becoming an address of the first domain of the list
+                    if (!in_array($this->vacation['domain'], $domains)) {
+                        $domain_select->add($this->vacation['domain'], $this->vacation['domain']);
+                    }
                 }
             }
         }

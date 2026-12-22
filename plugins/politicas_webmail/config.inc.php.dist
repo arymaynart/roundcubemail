@@ -1,0 +1,20 @@
+<?php
+
+/*
+ +-----------------------------------------------------------------------+
+ | Configuration of the politicas_webmail plugin (mARTdesign)            |
+ |                                                                       |
+ | Copy to config.inc.php and set the database access.                   |
+ +-----------------------------------------------------------------------+
+*/
+
+// Access to the PostfixAdmin database, read-only, with SELECT on the webmail_policy table only.
+// Example: 'mysql://webmail_policy_ro:CHANGE_ME@localhost/postfixadmin'
+// Write the password URL-encoded (PHP rawurlencode()): the DSN is URL-decoded when read, so a "%"
+// or a "@" in the password would be misread.
+// Empty or wrong (unknown driver included): the safe values apply (forwarding outside the own
+// domain blocked for everyone) and the error goes to the Roundcube log.
+$config['politicas_webmail_db_dsn'] = '';
+
+// Table with the permissions (PostfixAdmin upgrade_1856; add the prefix if the panel uses one).
+$config['politicas_webmail_table'] = 'webmail_policy';
