@@ -8,12 +8,13 @@
  +-----------------------------------------------------------------------+
 */
 
-// Access to the PostfixAdmin database, read-only, with SELECT on the webmail_policy table only.
-// Example: 'mysql://webmail_policy_ro:CHANGE_ME@localhost/postfixadmin'
-// Write the password URL-encoded (PHP rawurlencode()): the DSN is URL-decoded when read, so a "%"
-// or a "@" in the password would be misread.
-// Empty or wrong (unknown driver included): the safe values apply (forwarding outside the own
-// domain blocked for everyone) and the error goes to the Roundcube log.
+// Access to the PostfixAdmin database. Empty (the default): the access the password plugin already
+// uses (its password_db_dsn), so no MySQL account is needed only for this. Set it only to use another
+// account, for example one that can only read the webmail_policy table:
+// 'mysql://webmail_policy_ro:CHANGE_ME@localhost/postfixadmin'
+// (write the password URL-encoded, with PHP rawurlencode(): the DSN is URL-decoded when read).
+// No access at all, or a wrong one (unknown driver included): the safe values apply (forwarding
+// outside the own domain blocked for everyone) and the error goes to the Roundcube log.
 $config['politicas_webmail_db_dsn'] = '';
 
 // Table with the permissions (PostfixAdmin upgrade_1856; add the prefix if the panel uses one).

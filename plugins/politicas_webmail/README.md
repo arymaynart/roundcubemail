@@ -39,9 +39,15 @@ the one that says the admin blocked it. A failure never opens a door an admin cl
 
 ## Configuration
 
-Copy `config.inc.php.dist` to `config.inc.php` (ignored by git) and set
-`politicas_webmail_db_dsn` with a MySQL user that can only `SELECT` the `webmail_policy` table
-of the PostfixAdmin database. Add `politicas_webmail` to `$config['plugins']`.
+Add `politicas_webmail` to `$config['plugins']`. No configuration file is needed: by default the
+plugin reads the PostfixAdmin database with the access the password plugin already uses to write
+passwords (its `password_db_dsn`), so no MySQL account is created only for this. That access can
+write the whole panel database; this plugin only runs `SELECT` on the `webmail_policy` table.
+The password plugin does not run in AJAX and framed requests, where most checks happen, so the
+access is usually read from its configuration file (`plugins/password/config.inc.php`, or
+`config/password.inc.php`), in a scope of its own.
+To use another account (for example one that can only read `webmail_policy`), copy
+`config.inc.php.dist` to `config.inc.php` (ignored by git) and set `politicas_webmail_db_dsn`.
 
 ## Change in the managesieve plugin (keep it on upstream updates)
 
