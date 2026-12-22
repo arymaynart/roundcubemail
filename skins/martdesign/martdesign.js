@@ -193,11 +193,17 @@
 		var syncLoginThemeUI = function () {
 			var isDark = root.classList.contains('dark-mode');
 			root.setAttribute('data-theme', isDark ? 'carbono' : 'creme');
-			if (loginThemeLabel) {
-				loginThemeLabel.textContent = isDark ? 'Claro' : 'Escuro';
+			// 22/12/2026: os textos vêm traduzidos do login.html (data-rotulo-* e data-leitor-*, rótulos do
+			// tema em localization/), no idioma de quem entra; o inglês fica por baixo dos outros idiomas
+			var rotulo = loginThemeBtn.getAttribute(isDark ? 'data-rotulo-claro' : 'data-rotulo-escuro');
+			if (loginThemeLabel && rotulo) {
+				loginThemeLabel.textContent = rotulo;
 			}
 			// o leitor de tela ouve para que modo o botão leva (o texto visível continua dentro do nome)
-			loginThemeBtn.setAttribute('aria-label', isDark ? 'Mudar para o tema claro' : 'Mudar para o tema escuro');
+			var leitor = loginThemeBtn.getAttribute(isDark ? 'data-leitor-claro' : 'data-leitor-escuro');
+			if (leitor) {
+				loginThemeBtn.setAttribute('aria-label', leitor);
+			}
 			var logo = document.getElementById('logo');
 			if (logo) {
 				// 07/12/2026: as duas versões vêm explícitas do login.html (data-src-light e data-src-dark).

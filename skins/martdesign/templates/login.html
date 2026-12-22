@@ -9,9 +9,11 @@
 	</div>
 
 	<roundcube:if condition="config:dark_mode_support" />
-		<button type="button" id="md-login-theme-toggle" class="md-login-theme-btn" aria-label="Alternar tema claro/escuro" title="Alternar tema">
+		<button type="button" id="md-login-theme-toggle" class="md-login-theme-btn" aria-label="<roundcube:label name="martdesign_tema_alternar" />" title="<roundcube:label name="martdesign_tema_alternar_curto" />"
+			data-rotulo-claro="<roundcube:label name="martdesign_tema_claro" />" data-rotulo-escuro="<roundcube:label name="martdesign_tema_escuro" />"
+			data-leitor-claro="<roundcube:label name="martdesign_tema_para_claro" />" data-leitor-escuro="<roundcube:label name="martdesign_tema_para_escuro" />">
 			<span class="md-theme-ico" aria-hidden="true"></span>
-			<span class="md-theme-label">Escuro</span>
+			<span class="md-theme-label"><roundcube:label name="martdesign_tema_escuro" /></span>
 		</button>
 	<roundcube:endif />
 
