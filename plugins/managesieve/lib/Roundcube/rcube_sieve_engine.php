@@ -24,6 +24,11 @@
 
 class rcube_sieve_engine
 {
+    // mARTdesign: the six dots of the drag handle (filters, rules and actions); same drawing in managesieve.js
+    public const HANDLE_SVG = '<svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true" focusable="false">'
+        . '<circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="9" r="1.6"/>'
+        . '<circle cx="10" cy="9" r="1.6"/><circle cx="4" cy="14" r="1.6"/><circle cx="10" cy="14" r="1.6"/></svg>';
+
     protected $rc;
     protected $sieve;
     protected $plugin;
@@ -109,7 +114,9 @@ class rcube_sieve_engine
                 $this->rc->session->remove('managesieve_current');
             }
 
-            if ($mode != 'vacation' && $mode != 'forward') {
+            // mARTdesign: with one set per mailbox the screens always work on the active set,
+            // whatever set a request names
+            if ($mode != 'vacation' && $mode != 'forward' && !$this->single_set()) {
                 if (!empty($_GET['_set']) || !empty($_POST['_set'])) {
                     $script_name = rcube_utils::get_input_string('_set', rcube_utils::INPUT_GPC, true);
                 } elseif (!empty($_SESSION['managesieve_current'])) {
@@ -150,6 +157,9 @@ class rcube_sieve_engine
         $this->rc->output->set_env('raw_sieve_editor', $this->rc->config->get('managesieve_raw_editor', true));
         $this->rc->output->set_env('managesieve_disabled_actions', $this->disabled_actions);
         $this->rc->output->set_env('managesieve_no_set_list', in_array('list_sets', $this->disabled_actions));
+        // mARTdesign: one set per mailbox; the screen shows each filter's state, the drag handles
+        // and the add buttons (managesieve.js, skins/martdesign templates)
+        $this->rc->output->set_env('managesieve_single_set', $this->single_set());
 
         return $error;
     }
@@ -295,6 +305,15 @@ class rcube_sieve_engine
         $list = $this->list_scripts();
 
         if ($script_name === null || $script_name === '') {
+            // mARTdesign: one set per mailbox. No active set (or an active link to a missing file):
+            // the list starts empty, in memory, and nothing is created on the server until the
+            // first save (see save_script()). An inactive set is never taken in its place.
+            if ($this->single_set() && empty($this->active)) {
+                $this->sieve->load_script('');
+
+                return $this->sieve->error();
+            }
+
             // get (first) active script
             if (!empty($this->active)) {
                 $script_name = $this->active[0];
@@ -1278,6 +1297,20 @@ class rcube_sieve_engine
             } elseif (isset($_GET['_seteditraw']) || isset($_POST['_seteditraw'])) {
                 $this->rc->output->send('managesieve.seteditraw');
             } else {
+                // mARTdesign: the filter edited by the Out of Office or the Forward screen shows a
+                // note with the way to that screen instead of the form (skins/martdesign filteredit.html);
+                // set here because the template checks it before the form object
+                $fid = rcube_utils::get_input_string('_fid', rcube_utils::INPUT_GPC);
+                if ($this->single_set() && $fid !== '' && isset($this->script[$fid]) && !isset($this->form)) {
+                    $kind = $this->filter_kinds()[$fid] ?? '';
+                    // a vacation filter with conditions or actions its own screen does not keep
+                    // (rcube_sieve_vacation::vacation_post()) stays on the general form
+                    if ($kind == 'vacation' && !self::simple_vacation($this->script[$fid])) {
+                        $kind = '';
+                    }
+                    $this->rc->output->set_env('managesieve_filter_kind', $kind);
+                }
+
                 $this->rc->output->send('managesieve.filteredit');
             }
         } else {
@@ -1310,6 +1343,14 @@ class rcube_sieve_engine
 
         // add some labels to client
         $this->rc->output->add_label('managesieve.filterdeleteconfirm');
+
+        // mARTdesign: what managesieve.js needs to show each filter's state and mark
+        if ($this->single_set()) {
+            $this->rc->output->set_env('managesieve_filter_kinds', array_column($result, 'kind', 'id'));
+            $this->rc->output->add_label('managesieve.mf_filter_on', 'managesieve.mf_filter_off',
+                'managesieve.mf_kind_vacation', 'managesieve.mf_kind_forward', 'managesieve.mf_move_filter',
+                'managesieve.mf_filter_turn_on', 'managesieve.mf_filter_turn_off');
+        }
 
         return $out;
     }
@@ -1582,8 +1623,8 @@ class rcube_sieve_engine
             rcube::Q($this->plugin->gettext('filtername')), $input_name
         );
 
-        // filter set selector
-        if ($this->rc->task == 'mail') {
+        // filter set selector (mARTdesign: not with one set per mailbox, which saves to the active set)
+        if ($this->rc->task == 'mail' && !$this->single_set()) {
             $out .= sprintf("\n" . '<div class="form-group row">'
                 . '<label for="%s" class="col-sm-4 col-form-label">%s</label>'
                 . '<div class="col-sm-8">%s</div></div>',
@@ -1593,7 +1634,9 @@ class rcube_sieve_engine
             );
         }
 
-        $out .= sprintf("\n" . '<div class="form-group row form-check">'
+        // mARTdesign: one set per mailbox; turning a filter on and off is on the toolbar, so the skin
+        // hides this row (it still goes with the form)
+        $out .= sprintf("\n" . '<div class="form-group row form-check' . ($this->single_set() ? ' mf-filtro-ativado' : '') . '">'
             . '<label for="fenabled" class="col-sm-4 col-form-label">%s</label>'
             . '<div class="col-sm-8 form-check">'
                 . '<input type="checkbox" id="fenabled" name="_enabled" value="1"' . (empty($scr['disabled']) ? ' checked' : '') . ' />'
@@ -1665,6 +1708,9 @@ class rcube_sieve_engine
             $out .= $this->rule_div($fid, $x, true, $compact);
         }
 
+        // mARTdesign: one add button after the last rule (the "+" of each row is hidden by the skin)
+        $out .= $this->add_row_button('mf_add_rule', 'rules');
+
         $out .= $compact ? "</fieldset>\n</div>\n" : "</div>\n</fieldset>\n";
 
         // actions
@@ -1679,6 +1725,9 @@ class rcube_sieve_engine
         }
         $out .= "</div>\n";
 
+        // mARTdesign: one add button after the last action
+        $out .= $this->add_row_button('mf_add_action', 'actions');
+
         $out .= "</fieldset>\n";
 
         $this->print_tips();
@@ -1688,6 +1737,9 @@ class rcube_sieve_engine
             'managesieve.actiondeleteconfirm',
             'managesieve.saving.actionordererror'
         );
+        if ($this->single_set()) {
+            $this->rc->output->add_label('managesieve.mf_move_rule_n', 'managesieve.mf_move_action_n');
+        }
         $this->rc->output->set_env('rule_disabled', !empty($scr['disabled']));
         $this->rc->output->add_gui_object('sieveform', 'filterform');
 
@@ -2142,7 +2194,7 @@ class rcube_sieve_engine
 
         // Build output table
         $out = $div ? '<div class="rulerow" id="rulerow' . $id . '">' . "\n" : '';
-        $out .= '<table class="compact-table"><tr>';
+        $out .= '<table class="compact-table"><tr>' . $this->row_handle('mf_move_rule');
 
         if (!$compact) {
             $out .= '<td class="advbutton">';
@@ -2241,7 +2293,7 @@ class rcube_sieve_engine
 
         $out = $div ? '<div class="actionrow" id="actionrow' . $id . '">' . "\n" : '';
 
-        $out .= '<table class="compact-table"><tr><td class="rowactions">';
+        $out .= '<table class="compact-table"><tr>' . $this->row_handle('mf_move_action') . '<td class="rowactions">';
 
         // action select
         $select_action = new html_select([
@@ -2977,7 +3029,9 @@ class rcube_sieve_engine
         }
 
         // When no script listing allowed limit the list to the defined script
-        if (in_array('list_sets', $this->disabled_actions)) {
+        // (mARTdesign: not with one set per mailbox, which takes the active set, whatever its
+        // name, and never activates a set by itself)
+        if (in_array('list_sets', $this->disabled_actions) && !$this->single_set()) {
             $script_name = $this->rc->config->get('managesieve_script_name', 'roundcube');
             $this->list = array_intersect($this->list, [$script_name]);
             $this->active = null;
@@ -3159,6 +3213,12 @@ class rcube_sieve_engine
      */
     public function save_script($name = null)
     {
+        // mARTdesign: one set per mailbox; the first save of a mailbox with no active set
+        // creates the set and activates it
+        if ($name === null && $this->sieve->current === null && $this->single_set()) {
+            return $this->single_set_create();
+        }
+
         // Kolab's KEP:14
         if ($this->rc->config->get('managesieve_kolab_master')) {
             $this->sieve->script->set_var('EDITOR', self::PROGNAME);
@@ -3166,6 +3226,211 @@ class rcube_sieve_engine
         }
 
         return $this->sieve->save($name);
+    }
+
+    /**
+     * mARTdesign: one filter set per mailbox (managesieve_single_set = true).
+     *
+     * The active set is the list of filters, whatever its name. With no active set (or an active
+     * link to a missing file) the list starts empty and nothing is created just by opening the
+     * screens; the first save (filter, vacation or forward) creates the set, named after
+     * managesieve_script_name (or the first free name after it, so that an inactive set with that
+     * name is never overwritten), and activates it. Inactive sets stay on the server, unseen and
+     * untouched. Not used with managesieve_kolab_master.
+     *
+     * @return bool
+     */
+    protected function single_set()
+    {
+        return (bool) $this->rc->config->get('managesieve_single_set')
+            && !$this->rc->config->get('managesieve_kolab_master');
+    }
+
+    /**
+     * mARTdesign: which filters the Out of Office and the Forward screens edit, found the way
+     * those screens find them (rcube_sieve_vacation::vacation_rule(): the first filter whose first
+     * action is vacation; rcube_sieve_forward::forward_rule(): the first "if true" filter whose
+     * first action is a single redirect, with only keep, discard and stop besides it)
+     *
+     * @return array Filter index => 'vacation' or 'forward'
+     */
+    protected function filter_kinds()
+    {
+        $kinds = [];
+        $vacation = (int) $this->rc->config->get('managesieve_vacation') > 0;
+        $forward = (int) $this->rc->config->get('managesieve_forward') > 0;
+
+        foreach ((array) $this->script as $idx => $rule) {
+            $first = $rule['actions'][0]['type'] ?? null;
+
+            if ($vacation && $first == 'vacation' && !in_array('vacation', $kinds)) {
+                $kinds[$idx] = 'vacation';
+            } elseif ($forward && $first == 'redirect' && !in_array('forward', $kinds) && self::simple_forward($rule)) {
+                $kinds[$idx] = 'forward';
+            }
+        }
+
+        return $kinds;
+    }
+
+    /**
+     * mARTdesign: whether the Forward screen can edit this filter (rcube_sieve_forward::forward_rule())
+     *
+     * @param array $rule Filter
+     *
+     * @return bool
+     */
+    protected static function simple_forward($rule)
+    {
+        $tests = $rule['tests'] ?? [];
+
+        if (count($tests) != 1 || ($tests[0]['test'] ?? '') != 'true' || !empty($tests[0]['not'])) {
+            return false;
+        }
+
+        $targets = 0;
+        $stop = false;
+
+        foreach ($rule['actions'] as $act) {
+            if ($stop || !in_array($act['type'], ['keep', 'stop', 'discard', 'redirect'])) {
+                return false;
+            }
+            if ($act['type'] == 'stop') {
+                $stop = true;
+            } elseif ($act['type'] == 'redirect' && ++$targets > 1) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * mARTdesign: whether the Out of Office screen keeps this filter whole when it saves it
+     * (rcube_sieve_vacation::vacation_post() rewrites the actions as vacation plus one discard or
+     * redirect, keeps only the conditions it does not handle, and sets "all of" with dates)
+     *
+     * @param array $rule Filter
+     *
+     * @return bool
+     */
+    protected static function simple_vacation($rule)
+    {
+        $tests = $rule['tests'] ?? [];
+        $actions = $rule['actions'] ?? [];
+
+        foreach ($tests as $test) {
+            $name = $test['test'] ?? '';
+            $received = $name == 'header' && ($test['type'] ?? '') == 'regex' && ($test['arg1'] ?? '') == 'received';
+            if (!empty($test['not']) || !($name == 'true' || $name == 'currentdate' || $received)) {
+                return false;
+            }
+        }
+
+        if (count($tests) > 1 && empty($rule['join'])) {
+            return false;
+        }
+
+        if (($actions[0]['type'] ?? '') != 'vacation' || count($actions) > 2) {
+            return false;
+        }
+
+        foreach (array_slice($actions, 1) as $action) {
+            if (!in_array($action['type'], ['discard', 'redirect', 'keep'])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * mARTdesign: drag handle at the start of a rule or action row (single-set mode)
+     *
+     * @param string $label Label name (mf_move_rule or mf_move_action)
+     *
+     * @return string HTML
+     */
+    protected function row_handle($label)
+    {
+        if (!$this->single_set()) {
+            return '';
+        }
+
+        $text = rcube::Q($this->plugin->gettext($label));
+
+        // "btn" keeps the Elastic from adding "btn-secondary" (ui.js, bootstrap_style()); the six
+        // dots are inline SVG, so that they show in high contrast mode too; managesieve.js numbers
+        // the label ("rule 2 of 3")
+        return '<td class="mf-alca-celula"><button type="button" class="mf-alca btn" title="' . $text
+            . '" aria-label="' . $text . '">' . self::HANDLE_SVG . '</button></td>';
+    }
+
+    /**
+     * mARTdesign: "+ Add rule" / "+ Add action" button after the last row (single-set mode)
+     *
+     * @param string $label Label name (mf_add_rule or mf_add_action)
+     * @param string $list  Rows container (rules or actions)
+     *
+     * @return string HTML
+     */
+    protected function add_row_button($label, $list)
+    {
+        if (!$this->single_set()) {
+            return '';
+        }
+
+        return '<button type="button" class="mf-adicionar-linha btn" onclick="rcmail.managesieve_addlast(\''
+            . $list . '\')">' . rcube::Q($this->plugin->gettext($label)) . "</button>\n";
+    }
+
+    /**
+     * mARTdesign: name for the set created by the first save in single-set mode
+     *
+     * @return string
+     */
+    protected function single_set_new_name()
+    {
+        $base = (string) $this->rc->config->get('managesieve_script_name') ?: 'roundcube';
+        // all sets on the server, including hidden ones (managesieve_filename_exceptions)
+        $all = (array) $this->sieve->get_scripts();
+        $name = $base;
+
+        for ($n = 2; in_array($name, $all, true); $n++) {
+            $name = $base . '-' . $n;
+        }
+
+        return $name;
+    }
+
+    /**
+     * mARTdesign: creates the set from the filters in memory and activates it (single-set mode).
+     * The webmail permissions check the activation before anything is saved, so that a refused
+     * activation does not leave an inactive set behind.
+     *
+     * @return bool True on success, False on failure
+     */
+    protected function single_set_create()
+    {
+        if (!$this->sieve->script) {
+            return false;
+        }
+
+        if (!$this->sieve->policy_allows_activation($this->sieve->script->as_text())) {
+            return false;
+        }
+
+        $name = $this->single_set_new_name();
+
+        if (!$this->sieve->save($name) || !$this->activate_script($name)) {
+            return false;
+        }
+
+        $this->sieve->current = $name;
+        $this->list[] = $name;
+        $_SESSION['managesieve_current'] = $name;
+
+        return true;
     }
 
     /**
@@ -3191,6 +3456,7 @@ class rcube_sieve_engine
     {
         $result = [];
         $i = 1;
+        $kinds = $this->filter_kinds();
 
         foreach ($this->script as $idx => $filter) {
             if (empty($filter['actions'])) {
@@ -3201,6 +3467,8 @@ class rcube_sieve_engine
                 'id' => $idx,
                 'name' => $fname,
                 'class' => !empty($filter['disabled']) ? 'disabled' : '',
+                // mARTdesign: the filter edited by the Out of Office or the Forward screen
+                'kind' => $kinds[$idx] ?? '',
             ];
             $i++;
         }
@@ -3478,6 +3746,11 @@ class rcube_sieve_engine
 
         if (empty($script_name)) {
             $script_name = 'roundcube';
+        }
+
+        // mARTdesign: one set per mailbox; an inactive set with that name is kept, not overwritten
+        if ($this->single_set()) {
+            $script_name = $this->single_set_new_name();
         }
 
         if ($script_file && !$kolab_master && is_readable($script_file) && !is_dir($script_file)) {

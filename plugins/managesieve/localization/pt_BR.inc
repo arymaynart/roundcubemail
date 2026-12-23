@@ -280,3 +280,40 @@ $messages['duplicate.conflict.err'] = 'Ambos cabeçalho e identificador único n
 $messages['disabledaction'] = 'Ação não permitida.';
 $messages['lastindexempty'] = 'Índice é requerido quando contagem do final';
 $messages['noflagset'] = 'Ao menos uma flag deve ser selecionada.';
+
+// mARTdesign (22/12/2026): textos da tela de Filtros com um conjunto só (managesieve_single_set).
+// Ficam no fim para não mexer nas linhas do Roundcube. Os textos do Roundcube redefinidos aqui
+// (o fim do arquivo vale) corrigem a tradução: ligado e desligado estavam trocados, "contem" sem
+// acento e o jargão "Escopo" e "casando ... regras" do formulário do filtro.
+$labels['mf_filter_new'] = 'Novo filtro';
+$labels['mf_filter_on'] = 'Ligado';
+$labels['mf_filter_off'] = 'Desligado';
+$labels['mf_filter_turn_off'] = 'Desligar filtro';
+$labels['mf_filter_turn_on'] = 'Ligar filtro';
+$labels['mf_filter_delete'] = 'Excluir filtro';
+$labels['mf_kind_vacation'] = 'Resposta automática';
+$labels['mf_kind_forward'] = 'Encaminhamento';
+$labels['mf_drag_hint'] = 'Arraste para mudar a ordem: o de cima roda primeiro.';
+$labels['mf_move_filter'] = 'Mover o filtro $name: arraste ou use as teclas de seta para cima e para baixo';
+$labels['mf_move_rule'] = 'Mover esta regra: arraste ou use as teclas de seta para cima e para baixo';
+$labels['mf_move_action'] = 'Mover esta ação: arraste ou use as teclas de seta para cima e para baixo';
+$labels['mf_move_rule_n'] = 'Mover a regra $n de $total: arraste ou use as teclas de seta para cima e para baixo';
+$labels['mf_move_action_n'] = 'Mover a ação $n de $total: arraste ou use as teclas de seta para cima e para baixo';
+$labels['mf_add_rule'] = 'Adicionar regra';
+$labels['mf_add_action'] = 'Adicionar ação';
+$labels['mf_empty_title'] = 'Nenhum filtro ainda';
+$labels['mf_empty_text'] = 'Filtros separam, marcam ou respondem mensagens sozinhos. O primeiro nasce quando você salvar.';
+$labels['mf_special_vacation'] = 'Este filtro é a resposta automática';
+$labels['mf_special_forward'] = 'Este filtro é o encaminhamento';
+$labels['mf_special_text'] = 'Ele é editado na tela própria. Aqui você só muda a posição na lista, liga, desliga ou exclui.';
+$labels['mf_open_vacation'] = 'Abrir a tela Fora do Escritório';
+$labels['mf_open_forward'] = 'Abrir a tela Encaminhar';
+$messages['deactivated'] = 'Filtro desligado.';
+$messages['activated'] = 'Filtro ligado.';
+$messages['deactivateerror'] = 'Não foi possível desligar o filtro. Tente de novo.';
+$messages['activateerror'] = 'Não foi possível ligar o filtro. Tente de novo.';
+$labels['scope'] = 'Para as mensagens que';
+$labels['filterallof'] = 'atendem a todas as regras';
+$labels['filteranyof'] = 'atendem a qualquer regra';
+$labels['filtercontains'] = 'contém';
+$labels['filternotcontains'] = 'não contém';

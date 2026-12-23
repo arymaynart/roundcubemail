@@ -1,0 +1,54 @@
+<roundcube:include file="includes/layout.html" />
+<roundcube:include file="includes/menu.html" />
+<roundcube:include file="includes/settings-menu.html" />
+<!--
+ mARTdesign (22/12/2026): tela de Filtros com um conjunto só (managesieve_single_set), a partir do
+ modelo do Elastic (plugins/managesieve/skins/elastic/templates/managesieve.html). Sem a lista de
+ conjuntos e sem o menu de ações dos conjuntos; "Novo filtro" no alto da lista; "Desligar filtro" e
+ "Excluir filtro" com nome.
+-->
+
+<h1 class="voice"><roundcube:label name="settings" /> : <roundcube:label name="managesieve.filters" /></h1>
+
+<!-- filters list -->
+<div id="layout-list" class="listbox selected">
+	<div class="header mf-filtros-cabecalho">
+		<a class="button icon back-sidebar-button" href="#sidebar"><span class="inner"><roundcube:label name="settings" /></span></a>
+		<span id="aria-label-filterslist" class="header-title"><roundcube:label name="managesieve.filters" /></span>
+		<roundcube:button command="plugin.managesieve-add" type="link" label="managesieve.mf_filter_new"
+			innerClass="inner" class="mf-filtro-novo disabled" classAct="mf-filtro-novo" />
+	</div>
+	<p class="mf-filtros-dica" id="mf-filtros-dica" hidden><roundcube:label name="managesieve.mf_drag_hint" /></p>
+	<div class="mf-filtros-vazio" id="mf-filtros-vazio" hidden>
+		<p class="mf-filtros-vazio-titulo"><roundcube:label name="managesieve.mf_empty_title" /></p>
+		<p><roundcube:label name="managesieve.mf_empty_text" /></p>
+	</div>
+	<div class="scroller" aria-labelledby="aria-label-filterslist">
+		<roundcube:object name="filterslist" id="filterslist" class="listing" noheader="true"
+			role="listbox" data-list="filters_list" />
+	</div>
+</div>
+
+<!-- filter details frame -->
+<div id="layout-content" role="main">
+	<h2 id="aria-label-toolbar" class="voice"><roundcube:label name="arialabeltoolbar" /></h2>
+	<div class="header mf-filtro-barra" role="toolbar" aria-labelledby="aria-label-toolbar">
+		<a class="button icon back-list-button" href="#back"><span class="inner"><roundcube:label name="back" /></span></a>
+		<span class="header-title"></span>
+		<div id="responsestoolbar" class="toolbar mf-filtro-acoes">
+			<roundcube:button command="plugin.managesieve-act" type="link" id="mf-filtro-alternar"
+				label="managesieve.mf_filter_turn_off" innerClass="inner"
+				class="mf-botao mf-botao-sec disabled" classAct="mf-botao mf-botao-sec" />
+			<roundcube:button command="plugin.managesieve-del" type="link"
+				label="managesieve.mf_filter_delete" innerClass="inner"
+				class="mf-botao mf-botao-perigo disabled" classAct="mf-botao mf-botao-perigo" />
+		</div>
+	</div>
+	<h2 id="aria-label-filterframe" class="voice"><roundcube:label name="managesieve.arialabelfilterform" /></h2>
+	<div class="iframe-wrapper">
+		<roundcube:object name="contentframe" id="filter-box" src="env:blankpage" title="managesieve.arialabelfilterform"
+			aria-labelledby="aria-label-filterform" />
+	</div>
+</div>
+
+<roundcube:include file="includes/footer.html" />
