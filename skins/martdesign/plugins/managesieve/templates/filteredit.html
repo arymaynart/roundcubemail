@@ -1,0 +1,36 @@
+<roundcube:include file="includes/layout.html" />
+<!--
+ mARTdesign (22/12/2026): formulário do filtro a partir do modelo do Elastic. O filtro que a tela
+ Fora do Escritório ou a tela Encaminhar edita mostra um aviso com o caminho para ela, em vez do
+ formulário (env managesieve_filter_kind, preenchido pelo rcube_sieve_engine no modo de um conjunto só).
+-->
+
+<roundcube:if condition="env:task != 'mail'" />
+	<h1 class="voice"><roundcube:label name="managesieve.filterdef" /></h1>
+<roundcube:endif />
+
+<roundcube:if condition="env:managesieve_filter_kind == 'vacation'" />
+<div class="formcontent mf-filtro-especial">
+	<p class="mf-filtro-especial-titulo"><roundcube:label name="managesieve.mf_special_vacation" /></p>
+	<p><roundcube:label name="managesieve.mf_special_text" /></p>
+	<a class="mf-botao mf-botao-sec" href="./?_task=settings&amp;_action=plugin.managesieve-vacation" target="_top"><roundcube:label name="managesieve.mf_open_vacation" /></a>
+</div>
+<roundcube:elseif condition="env:managesieve_filter_kind == 'forward'" />
+<div class="formcontent mf-filtro-especial">
+	<p class="mf-filtro-especial-titulo"><roundcube:label name="managesieve.mf_special_forward" /></p>
+	<p><roundcube:label name="managesieve.mf_special_text" /></p>
+	<a class="mf-botao mf-botao-sec" href="./?_task=settings&amp;_action=plugin.managesieve-forward" target="_top"><roundcube:label name="managesieve.mf_open_forward" /></a>
+</div>
+<roundcube:else />
+<div class="formcontent">
+	<roundcube:object name="filterform" id="filter-form" class="propform" compact-form="true" />
+</div>
+
+<roundcube:if condition="env:task != 'mail'" />
+<div class="formbuttons">
+	<roundcube:button command="plugin.managesieve-save" class="btn btn-primary submit" label="save" />
+</div>
+<roundcube:endif />
+<roundcube:endif />
+
+<roundcube:include file="includes/footer.html" />

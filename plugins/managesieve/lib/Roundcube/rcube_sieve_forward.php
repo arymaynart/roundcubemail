@@ -67,6 +67,16 @@ class rcube_sieve_forward extends rcube_sieve_engine
 
         $this->script_name = false;
 
+        // mARTdesign: one set per mailbox; only the active set is read. With none, the first
+        // save creates it (merge_rule() -> create_default_script())
+        if ($this->single_set()) {
+            if (!empty($this->active)) {
+                $this->sieve->load($this->script_name = $this->active[0]);
+            }
+
+            return $this->sieve->error();
+        }
+
         // first try the active script(s)...
         if (!empty($this->active)) {
             // Note: there can be more than one active script on KEP:14-enabled server

@@ -107,6 +107,21 @@ if (window.rcmail) {
                         };
                     })
                     .init();
+
+                // mARTdesign: one set per mailbox; each row shows its state and mark
+                rcmail.managesieve_decorate_list(rcmail.env.managesieve_filter_kinds);
+
+                // mARTdesign: when the right panel closes (Cancel, delete...) with no filters, it
+                // goes back to empty, with no buttons (app.js fires no event there)
+                if (rcmail.env.managesieve_single_set) {
+                    var mf_show_contentframe = rcmail.show_contentframe;
+                    rcmail.show_contentframe = function (show) {
+                        mf_show_contentframe.apply(this, arguments);
+                        if (!show) {
+                            this.managesieve_empty_state();
+                        }
+                    };
+                }
             }
 
             if (rcmail.gui_objects.filtersetslist) {
@@ -181,6 +196,7 @@ rcube_webmail.prototype.managesieve_select = function (list) {
 
     this.enable_command('plugin.managesieve-act', has_id);
     this.enable_command('plugin.managesieve-del', has_id && $.inArray('delete_filter', rcmail.env.managesieve_disabled_actions) == -1);
+    this.managesieve_act_label();
 };
 
 // Set selection
@@ -304,6 +320,8 @@ rcube_webmail.prototype.managesieve_updatelist = function (action, o) {
                 }
             });
             list.init();
+            // mARTdesign: list.init() rebuilt each row's name; decorate again (kinds kept on the rows)
+            this.managesieve_decorate_list();
 
             break;
         // Update filter row
@@ -311,13 +329,16 @@ rcube_webmail.prototype.managesieve_updatelist = function (action, o) {
             var i, row = $('#rcmrow' + this.managesieve_rowid(o.id));
 
             if (o.name) {
-                $('td', row).text(o.name);
+                $('td', row).text(o.name).removeData('mf-name');
             }
             if (o.disabled) {
                 row.addClass('disabled');
             } else {
                 row.removeClass('disabled');
             }
+
+            this.managesieve_decorate_row(row[0], row.data('mf-kind'));
+            this.managesieve_act_label();
 
             $('#fenabled', $('iframe').contents()).prop('checked', !o.disabled);
 
@@ -335,6 +356,9 @@ rcube_webmail.prototype.managesieve_updatelist = function (action, o) {
 
             list.insert_row(row.get(0));
             list.highlight_row(o.id);
+            this.managesieve_decorate_row(row.get(0), '');
+            this.managesieve_act_label();
+            this.managesieve_empty_state();
 
             this.enable_command('plugin.managesieve-del', $.inArray('delete_rule', rcmail.env.managesieve_disabled_actions) == -1);
             this.enable_command('plugin.managesieve-act', true);
@@ -362,10 +386,18 @@ rcube_webmail.prototype.managesieve_updatelist = function (action, o) {
                 tr.appendChild(td);
 
                 list.insert_row(tr);
+                this.managesieve_decorate_row(tr, el.kind);
             }
+
+            this.managesieve_empty_state();
 
             if (o.set) {
                 list.highlight_row(o.set);
+                // mARTdesign: a move made with the keyboard keeps the focus on the moved filter's handle
+                if (this.mf_move_focus) {
+                    this.mf_move_focus = false;
+                    $('#rcmrow' + o.set + ' .mf-alca').trigger('focus');
+                }
             } else {
                 this.enable_command('plugin.managesieve-del', 'plugin.managesieve-act', false);
             }
@@ -435,6 +467,13 @@ rcube_webmail.prototype.managesieve_updatelist = function (action, o) {
 rcube_webmail.prototype.reset_filters_list = function (reload) {
     this.filters_list.clear_selection();
     this.enable_command('plugin.managesieve-act', 'plugin.managesieve-del', false);
+    this.managesieve_act_label();
+
+    // mARTdesign: no sets list with one set per mailbox
+    if (reload && !this.filtersets_list) {
+        this.reload();
+        return;
+    }
 
     if (reload) {
         var id = this.filtersets_list.get_single_selection();
@@ -449,6 +488,9 @@ rcube_webmail.prototype.load_managesieveframe = function (add_url, reset) {
     if (reset) {
         this.reset_filters_list();
     }
+
+    // mARTdesign: the right panel stays empty only while nothing is open in it
+    $('#layout-content').removeClass('mf-sem-filtros');
 
     var target = this.get_frame_window(this.env.contentframe),
         url = this.url('plugin.managesieve-action', '_framed=1' + (add_url ? ('&' + add_url) : ''));
@@ -504,6 +546,267 @@ rcube_webmail.prototype.managesieve_unfocus_filter = function (row) {
         this.drag_filter_target = null;
     }
 };
+
+/*********************************************************/
+/* ****  mARTdesign: one filter set per mailbox     ****/
+/*********************************************************/
+
+// Six dots of the drag handle (inline SVG, so that it shows in high contrast mode too)
+var MANAGESIEVE_HANDLE_SVG = '<svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true" focusable="false">'
+    + '<circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="9" r="1.6"/>'
+    + '<circle cx="10" cy="9" r="1.6"/><circle cx="4" cy="14" r="1.6"/><circle cx="10" cy="14" r="1.6"/></svg>';
+
+// Shows each filter row as: drag handle, name, state (On/Off) and mark (automatic reply, forwarding).
+// kinds (filter id => kind) comes with the first listing; later, each row keeps its own kind.
+rcube_webmail.prototype.managesieve_decorate_list = function (kinds) {
+    var ref = this;
+
+    if (!this.env.managesieve_single_set || !this.filters_list) {
+        return;
+    }
+
+    $('tr', this.filters_list.list).each(function () {
+        var id = this.id.replace(/^rcmrow/, '');
+        ref.managesieve_decorate_row(this, kinds ? kinds[id] : $(this).data('mf-kind'));
+    });
+
+    this.managesieve_empty_state();
+};
+
+// The drag hint when there are two filters or more, "No filters yet" when there are none
+// (and then an empty right panel, with no buttons)
+rcube_webmail.prototype.managesieve_empty_state = function () {
+    var count;
+
+    if (!this.env.managesieve_single_set || !this.filters_list) {
+        return;
+    }
+
+    count = $('tr', this.filters_list.list).filter(function () {
+        return this.style.display != 'none';
+    }).length;
+
+    $('#mf-filtros-dica').prop('hidden', count < 2);
+    $('#mf-filtros-vazio').prop('hidden', count > 0 || !!this.env.sieveconnerror);
+    $('#layout-content').toggleClass('mf-sem-filtros', count == 0 && !this.env.sieveconnerror);
+};
+
+rcube_webmail.prototype.managesieve_decorate_row = function (tr, kind) {
+    var td, name, info, handle, label, uid, ref = this;
+
+    if (!this.env.managesieve_single_set || !tr) {
+        return;
+    }
+
+    td = $('td.name', tr);
+    name = td.data('mf-name');
+    if (name === undefined) {
+        name = td.text();
+        td.data('mf-name', name);
+    }
+
+    kind = kind || '';
+    $(tr).data('mf-kind', kind);
+    uid = tr.id.replace(/^rcmrow/, '');
+    label = this.get_label('managesieve.mf_move_filter', null, { name: name });
+
+    handle = $('<button type="button" class="mf-alca">').html(MANAGESIEVE_HANDLE_SVG)
+        .attr({ title: label, 'aria-label': label })
+        .on('keydown', function (e) {
+            ref.managesieve_move_key(e, tr);
+        })
+        .on('click', function (e) {
+            e.preventDefault();
+        })
+        .on('touchstart', function (e) {
+            ref.managesieve_touch_move(e, tr);
+        });
+
+    // the state and mark stay out of the layer that follows the mouse while dragging (list.js)
+    info = $('<span class="mf-filtro-info skip-on-drag">').attr('id', 'mf-i-' + uid)
+        .append($('<span class="mf-filtro-estado">').text(this.get_label($(tr).hasClass('disabled')
+            ? 'managesieve.mf_filter_off' : 'managesieve.mf_filter_on')));
+
+    if (kind) {
+        info.append($('<span class="mf-filtro-marca">').text(this.get_label('managesieve.mf_kind_' + kind)));
+    }
+
+    td.empty().append(handle, $('<span class="mf-filtro-texto">')
+        .append($('<span class="mf-filtro-nome">').attr('id', 'mf-n-' + uid).text(name), info));
+
+    // the option's name is the filter's name and state, without the handle's label (list.js points
+    // aria-labelledby at the whole cell; set again on every decoration, after list.init() too)
+    $(tr).attr('aria-labelledby', 'mf-n-' + uid + ' mf-i-' + uid);
+};
+
+// Up and down arrows on a filter's handle move it one place
+rcube_webmail.prototype.managesieve_move_key = function (e, tr) {
+    var id = parseInt(tr.id.replace(/^rcmrow/, ''), 10),
+        count = $('tr', this.filters_list.list).length,
+        to = e.key == 'ArrowUp' ? id - 1 : (e.key == 'ArrowDown' ? id + 1 : null);
+
+    if (to === null) {
+        return;
+    }
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (to < 0 || to >= count) {
+        return;
+    }
+
+    this.mf_move_focus = true;
+    this.managesieve_move_filter(id, to);
+};
+
+rcube_webmail.prototype.managesieve_move_filter = function (id, to) {
+    this.show_contentframe(false);
+    this.http_post('plugin.managesieve-action', '_act=move&_fid=' + id + '&_to=' + to,
+        this.set_busy(true, 'loading'));
+};
+
+// Touch: dragging a filter's handle with the finger moves the filter (the list widget drags with
+// the finger only rows already selected, and marks the drop target on mouseover, which touch lacks)
+rcube_webmail.prototype.managesieve_touch_move = function (e, tr) {
+    var ref = this, list = this.filters_list.list, target = null,
+        from = parseInt(tr.id.replace(/^rcmrow/, ''), 10),
+        scroller = $(list).closest('.scroller')[0],
+        move = function (ev) {
+            var box, t = ev.touches[0], el = t && document.elementFromPoint(t.clientX, t.clientY),
+                row = el ? $(el).closest('tr', list)[0] : null;
+
+            // near the top or the bottom of the list, the list scrolls (a long list on a phone)
+            if (t && scroller) {
+                box = scroller.getBoundingClientRect();
+                if (t.clientY < box.top + 40) {
+                    scroller.scrollTop -= 16;
+                } else if (t.clientY > box.bottom - 40) {
+                    scroller.scrollTop += 16;
+                }
+            }
+
+            $('tr', list).removeClass('filtermoveup filtermovedown');
+            target = null;
+            if (row && row !== tr) {
+                target = parseInt(row.id.replace(/^rcmrow/, ''), 10);
+                $(row).addClass(target < from ? 'filtermoveup' : 'filtermovedown');
+            }
+        },
+        end = function (ev) {
+            document.removeEventListener('touchmove', move);
+            document.removeEventListener('touchend', end);
+            document.removeEventListener('touchcancel', end);
+            $(tr).removeClass('mf-arrastando');
+            $('tr', list).removeClass('filtermoveup filtermovedown');
+            if (ev.type == 'touchend' && target !== null) {
+                ref.managesieve_move_filter(from, target);
+            }
+        };
+
+    // keep the row from being selected (opened) by this touch
+    e.stopPropagation();
+    $(tr).addClass('mf-arrastando');
+    document.addEventListener('touchmove', move);
+    document.addEventListener('touchend', end);
+    document.addEventListener('touchcancel', end);
+};
+
+// "Turn filter off" or "Turn filter on", after the selected filter's state
+rcube_webmail.prototype.managesieve_act_label = function () {
+    var id, label = 'managesieve.mf_filter_turn_off';
+
+    if (!this.env.managesieve_single_set || !this.filters_list) {
+        return;
+    }
+
+    id = this.filters_list.get_single_selection();
+    if (id != null && $('#rcmrow' + id).hasClass('disabled')) {
+        label = 'managesieve.mf_filter_turn_on';
+    }
+
+    $('#mf-filtro-alternar .inner').text(this.get_label(label));
+};
+
+// "+ Add rule" / "+ Add action": a new row after the last one
+rcube_webmail.prototype.managesieve_addlast = function (list) {
+    var last = $(list == 'rules' ? '#rules .rulerow' : '#actions .actionrow').last().attr('id') || '',
+        id = last.replace(/^(rule|action)row/, '');
+
+    if (list == 'rules') {
+        this.managesieve_ruleadd(id);
+    } else {
+        this.managesieve_actionadd(id);
+    }
+};
+
+// Each rule and action handle says which one it is: "Move rule 2 of 3..."
+function managesieve_number_rows() {
+    $.each([['.rulerow', 'managesieve.mf_move_rule_n'], ['.actionrow', 'managesieve.mf_move_action_n']], function (i, l) {
+        var rows = $(l[0] + ' .mf-alca');
+        rows.each(function (n) {
+            var label = rcmail.get_label(l[1], null, { n: n + 1, total: rows.length });
+            $(this).attr({ title: label, 'aria-label': label });
+        });
+    });
+}
+
+// Rules and actions change order by dragging their handle (mouse or finger), or with the up and
+// down arrows on it
+function managesieve_sortable_rows() {
+    if (!rcmail.env.managesieve_single_set) {
+        return;
+    }
+
+    if ($.fn.sortable) {
+        // the handle is a button, and by default jQuery UI does not start a drag on a button
+        // ("cancel": input, textarea, button, select, option)
+        var opts = { handle: '.mf-alca', cancel: 'input, textarea, select, option', axis: 'y', tolerance: 'pointer', update: managesieve_number_rows };
+
+        $('#rules .rulerow').first().parent().sortable($.extend({ items: '> .rulerow' }, opts));
+        $('#actions').sortable($.extend({ items: '> .actionrow' }, opts));
+    }
+
+    // jQuery UI drags only with the mouse: the finger on a handle becomes mouse events
+    // (the handle has touch-action: none, so the page does not scroll meanwhile)
+    $(document).on('touchstart touchmove touchend touchcancel', '.rulerow .mf-alca, .actionrow .mf-alca', function (e) {
+        var types = { touchstart: 'mousedown', touchmove: 'mousemove', touchend: 'mouseup', touchcancel: 'mouseup' },
+            t = e.originalEvent.changedTouches[0];
+
+        this.dispatchEvent(new MouseEvent(types[e.type], {
+            bubbles: true, cancelable: true, view: window, button: 0, buttons: e.type == 'touchstart' || e.type == 'touchmove' ? 1 : 0,
+            clientX: t.clientX, clientY: t.clientY, screenX: t.screenX, screenY: t.screenY,
+        }));
+    });
+
+    $(document).on('keydown', '.rulerow .mf-alca, .actionrow .mf-alca', function (e) {
+        var row = $(this).closest('.rulerow, .actionrow'),
+            sel = row.hasClass('rulerow') ? '.rulerow' : '.actionrow',
+            other = e.key == 'ArrowUp' ? row.prevAll(sel).first() : (e.key == 'ArrowDown' ? row.nextAll(sel).first() : null);
+
+        if (!other) {
+            return;
+        }
+
+        e.preventDefault();
+
+        if (other.length) {
+            if (e.key == 'ArrowUp') {
+                row.insertBefore(other);
+            } else {
+                row.insertAfter(other);
+            }
+            managesieve_number_rows();
+            $(this).trigger('focus');
+        }
+    });
+
+    // rows added or removed later
+    rcmail.addEventListener('managesieve.insertrow', function () {
+        setTimeout(managesieve_number_rows, 0);
+    });
+    managesieve_number_rows();
+}
 
 /*********************************************************/
 /* ********          Filter Form methods         *********/
@@ -603,6 +906,9 @@ rcube_webmail.prototype.managesieve_ruledel = function (id) {
         var row = document.getElementById('rulerow' + id);
         row.parentNode.removeChild(row);
         ref.managesieve_formbuttons(document.getElementById('rules'));
+        if (ref.env.managesieve_single_set) {
+            managesieve_number_rows();
+        }
     });
 };
 
@@ -636,6 +942,9 @@ rcube_webmail.prototype.managesieve_actiondel = function (id) {
         var row = document.getElementById('actionrow' + id);
         row.parentNode.removeChild(row);
         ref.managesieve_formbuttons(document.getElementById('actions'));
+        if (ref.env.managesieve_single_set) {
+            managesieve_number_rows();
+        }
     });
 };
 
@@ -1133,6 +1442,9 @@ function sieve_form_init() {
     }
 
     $('input[type="text"]', form).first().focus();
+
+    // mARTdesign: drag (or arrows) to reorder rules and actions
+    managesieve_sortable_rows();
 
     // initialize smart list inputs
     $('textarea[data-type="list"]', form).each(function () {

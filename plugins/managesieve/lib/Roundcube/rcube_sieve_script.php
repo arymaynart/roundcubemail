@@ -1320,9 +1320,11 @@ class rcube_sieve_script
                     // bracket-comment (<< reindent once https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/issues/7179 is fixed)
                 case '/':
                     $position++;
-                    if ($str[$position] == '*') {
+                    // mARTdesign: skip the whole "*/" (it stopped on the closing "/", which was then
+                    // read as a new comment, past the end of "/* empty script */": PHP warning)
+                    if (($str[$position] ?? '') == '*') {
                         if ($end_pos = strpos($str, '*/', $position + 1)) {
-                            $position = $end_pos + 1;
+                            $position = $end_pos + 2;
                         } else {
                             // error
                             $position = $length;
