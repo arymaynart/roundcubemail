@@ -15,6 +15,8 @@
  *   or without a target) is reported as unparsable, and the caller refuses it.
  * - address_allowed(): whether an address is a literal mailbox address in one of the allowed
  *   domains. Anything built at run time ("${...}" variables and encoded characters) is refused.
+ * - panel_redirect(): the destinations of the panel's redirect without a copy, from the mailbox's
+ *   own alias (alias.goto of PostfixAdmin), or none when the panel keeps the message in the mailbox.
  *
  * @license GNU GPLv3+
  */
@@ -271,5 +273,34 @@ class politicas_webmail_sieve
         }
 
         return $tokens;
+    }
+
+    /**
+     * The destinations of the panel's redirect without a copy: alias.goto of the mailbox without the
+     * mailbox itself (compared as AliasHandler does, exactly) and without the panel's vacation alias
+     * ("user#domain@autoreply..."). Empty when the mailbox is in goto (the message stays in it) or
+     * when there is nothing else.
+     *
+     * @return string[]
+     */
+    public static function panel_redirect(string $mailbox, string $goto): array
+    {
+        $mailbox = strtolower(trim($mailbox));
+        $others = [];
+        foreach (explode(',', $goto) as $address) {
+            $address = trim($address);
+            if ($address === '') {
+                continue;
+            }
+            if (strtolower($address) === $mailbox) {
+                return [];
+            }
+            if (preg_match('/^[^@]*#[^@]*@/', $address)) {
+                continue;
+            }
+            $others[] = $address;
+        }
+
+        return $others;
     }
 }

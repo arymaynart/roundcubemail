@@ -265,6 +265,13 @@ class rcube_sieve_engine
             if ($politicas && method_exists($politicas, 'sieve_checker')) {
                 $this->sieve->policy_check = $politicas->sieve_checker();
             }
+
+            // mARTdesign: the panel's list of this mailbox's redirects (plugin redirecionamentos_painel),
+            // updated after every write that worked
+            $redirecionamentos = $this->rc->plugins->get_plugin('redirecionamentos_painel');
+            if ($redirecionamentos && method_exists($redirecionamentos, 'sieve_writer')) {
+                $this->sieve->after_write = $redirecionamentos->sieve_writer();
+            }
         }
 
         return $error;
