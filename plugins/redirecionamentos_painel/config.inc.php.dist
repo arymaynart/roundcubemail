@@ -1,0 +1,13 @@
+<?php
+
+// redirecionamentos_painel (mARTdesign): the table of the PostfixAdmin database where the webmail writes
+// each mailbox's redirects (PostfixAdmin migration 1857). The access to that database is the plugin
+// politicas_webmail's (the password plugin's password_db_dsn).
+$config['redirecionamentos_painel_table'] = 'mailbox_redirect';
+
+// Only for the command line load (bin/carga_inicial.php): the mailbox table of the panel, the folder of
+// the mailboxes (Dovecot mail_home = /var/vmail/<maildir>) and the active script link in each one
+// (Pigeonhole: sieve = ~/.dovecot.sieve).
+$config['redirecionamentos_painel_mailbox_table'] = 'mailbox';
+$config['redirecionamentos_painel_vmail'] = '/var/vmail';
+$config['redirecionamentos_painel_sieve_ativo'] = '.dovecot.sieve';

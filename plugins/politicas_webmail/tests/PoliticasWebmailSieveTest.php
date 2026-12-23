@@ -139,4 +139,18 @@ class PoliticasWebmailSieveTest extends TestCase
         $this->assertFalse(politicas_webmail_sieve::address_allowed('', $d));
         $this->assertFalse(politicas_webmail_sieve::address_allowed('a@empresa.com.br', []));
     }
+
+    public function testPanelRedirect(): void
+    {
+        // the mailbox itself in goto: the message stays in it (no panel redirect)
+        $this->assertSame([], politicas_webmail_sieve::panel_redirect('ana@d.com.br', 'ana@d.com.br,financeiro@d.com.br'));
+        $this->assertSame([], politicas_webmail_sieve::panel_redirect('Ana@D.com.br', ' ANA@d.com.br , x@y.com'));
+        $this->assertSame([], politicas_webmail_sieve::panel_redirect('ana@d.com.br', 'ana@d.com.br'));
+        $this->assertSame([], politicas_webmail_sieve::panel_redirect('ana@d.com.br', ''));
+        // without it: the destinations
+        $this->assertSame(['comercial@d.com.br', 'x@y.com'], politicas_webmail_sieve::panel_redirect('carla@d.com.br', 'comercial@d.com.br, x@y.com'));
+        // the panel's vacation alias is not a destination
+        $this->assertSame(['x@y.com'], politicas_webmail_sieve::panel_redirect('a@d.com.br', 'a#d.com.br@autoreply.d.com.br,x@y.com'));
+        $this->assertSame([], politicas_webmail_sieve::panel_redirect('a@d.com.br', 'a#d.com.br@autoreply.d.com.br,a@d.com.br'));
+    }
 }

@@ -21,9 +21,16 @@ require_once __DIR__ . '/politicas_webmail_sieve.php';
  *    comes from the identity and the Reply-To family (Reply-To, Mail-Reply-To, Mail-Followup-To).
  * Normal sending (compose, reply and forward with typed To, Cc and Bcc) is not affected.
  *
+ * The lock between the panel and the webmail (approved by Ary on 22/12/2026): when the panel
+ * redirects the mailbox without keeping a copy (alias.goto without the mailbox itself), the
+ * messages never reach the mailbox, so no Sieve rule of it runs. Then no new redirect or forward
+ * can be saved or activated here (a rule already saved stays, as above), and the Filters, Forward
+ * and Out of Office forms say why (template_object hooks). The other side of the lock is in the
+ * PostfixAdmin fork (model/MailboxRedirect.php).
+ *
  * When the permissions cannot be read (database down, wrong grant, plugin not configured), the
- * safe values apply: forwarding outside the own domain is blocked. A failure never opens a door
- * an admin closed.
+ * safe values apply: forwarding outside the own domain is blocked, and so is any new forward (the
+ * panel lock cannot be checked). A failure never opens a door an admin closed.
  *
  * @license GNU GPLv3+
  */
@@ -52,11 +59,18 @@ class politicas_webmail extends rcube_plugin
         $this->add_hook('identity_create', [$this, 'identity_save']);
         $this->add_hook('identity_update', [$this, 'identity_save']);
         $this->add_hook('message_before_send', [$this, 'message_before_send']);
+        // the lock between the panel and the webmail: the forms that create Sieve rules say it
+        foreach (['filterform', 'forwardform', 'vacationform'] as $object) {
+            $this->add_hook("template_object_{$object}", [$this, 'panel_notice']);
+        }
     }
 
     /**
      * The logged-in user's permissions: ['block' => bool, 'domains' => accepted domains (the
-     * own domain first, then the allowed ones; lower case, ASCII), 'read_ok' => bool].
+     * own domain first, then the allowed ones; lower case, ASCII), 'read_ok' => bool,
+     * 'panel_redirect' => the destinations of the panel's redirect without a copy (empty when
+     * the panel does not redirect this mailbox that way), 'lock' => bool (no new Sieve redirect or
+     * forward: the panel redirects without a copy, or that could not be read)].
      */
     public function policy(): array
     {
@@ -71,29 +85,16 @@ class politicas_webmail extends rcube_plugin
 
         if ($user === '' || empty($_SESSION['user_id'])) {
             // not logged in: nothing to enforce (and nothing to read yet)
-            return ['block' => false, 'domains' => [], 'read_ok' => true];
+            return ['block' => false, 'domains' => [], 'read_ok' => true, 'panel_redirect' => [], 'lock' => false];
         }
 
         $values = self::DEFAULTS;
         $read_ok = true;
+        $panel_redirect = [];
 
         try {
-            $dsn = $this->db_dsn($rcmail);
-            if ($dsn === '') {
-                throw new Exception('no access to the PostfixAdmin database (politicas_webmail_db_dsn, or the password plugin\'s password_db_dsn)');
-            }
+            $db = self::panel_db();
             $table = (string) $rcmail->config->get('politicas_webmail_table', 'webmail_policy');
-
-            // rcube_db::factory() ends the request (instead of throwing) on an unknown driver:
-            // check it here, so that a typing error falls back to the safe values
-            $driver = strtolower((string) strstr($dsn, ':', true)); // the same rule as rcube_db::factory()
-            $driver = ['sqlite2' => 'sqlite', 'mysqli' => 'mysql'][$driver] ?? $driver;
-            if ($driver === '' || !preg_match('/^[a-z0-9_]+$/', $driver) || !class_exists('rcube_db_' . $driver)) {
-                throw new Exception("the database access has an unknown driver: {$driver}");
-            }
-
-            $db = rcube_db::factory($dsn, '', false);
-            $db->set_debug((bool) $rcmail->config->get('sql_debug'));
             $result = $db->query(
                 'SELECT name, value FROM ' . $db->quote_identifier($table)
                 . " WHERE scope = 'mailbox' AND target = ?", // the panel stores target in lower case
@@ -107,6 +108,20 @@ class politicas_webmail extends rcube_plugin
                     $values[$row['name']] = (string) $row['value'];
                 }
             }
+
+            // the mailbox's own alias in the panel: Postfix applies it on arrival (only when active)
+            $alias_table = (string) $rcmail->config->get('politicas_webmail_alias_table', 'alias');
+            $result = $db->query(
+                'SELECT goto, active FROM ' . $db->quote_identifier($alias_table) . ' WHERE address = ?',
+                $user
+            );
+            if ($error = $db->is_error($result)) {
+                throw new Exception((string) $error);
+            }
+            $alias = $db->fetch_assoc($result);
+            if ($alias && in_array(strtolower((string) $alias['active']), ['1', 't', 'true'], true)) {
+                $panel_redirect = politicas_webmail_sieve::panel_redirect($user, (string) $alias['goto']);
+            }
         } catch (\Throwable $e) {
             rcube::raise_error([
                 'code' => 500,
@@ -114,6 +129,7 @@ class politicas_webmail extends rcube_plugin
             ], true, false);
             $values = self::SAFE;
             $read_ok = false;
+            $panel_redirect = [];
         }
 
         $block = ($values['forward.external'] !== 'allow');
@@ -127,7 +143,40 @@ class politicas_webmail extends rcube_plugin
             }
         }
 
-        return $this->policy = ['block' => $block, 'domains' => $domains, 'read_ok' => $read_ok];
+        return $this->policy = [
+            'block' => $block,
+            'domains' => $domains,
+            'read_ok' => $read_ok,
+            'panel_redirect' => $panel_redirect,
+            'lock' => $panel_redirect !== [] || !$read_ok,
+        ];
+    }
+
+    /**
+     * A connection to the PostfixAdmin database (also used by the plugin redirecionamentos_painel and
+     * its command line load). Throws when there is no access. Each call opens its own: policy() calls
+     * it once per request, the redirect list once per write.
+     */
+    public static function panel_db(): rcube_db
+    {
+        $rcube = rcube::get_instance();
+        $dsn = self::db_dsn($rcube);
+        if ($dsn === '') {
+            throw new Exception('no access to the PostfixAdmin database (politicas_webmail_db_dsn, or the password plugin\'s password_db_dsn)');
+        }
+
+        // rcube_db::factory() ends the request (instead of throwing) on an unknown driver:
+        // check it here, so that a typing error falls back to the safe values
+        $driver = strtolower((string) strstr($dsn, ':', true)); // the same rule as rcube_db::factory()
+        $driver = ['sqlite2' => 'sqlite', 'mysqli' => 'mysql'][$driver] ?? $driver;
+        if ($driver === '' || !preg_match('/^[a-z0-9_]+$/', $driver) || !class_exists('rcube_db_' . $driver)) {
+            throw new Exception("the database access has an unknown driver: {$driver}");
+        }
+
+        $db = rcube_db::factory($dsn, '', false);
+        $db->set_debug((bool) $rcube->config->get('sql_debug'));
+
+        return $db;
     }
 
     /**
@@ -140,7 +189,7 @@ class politicas_webmail extends rcube_plugin
      * as the password plugin's load_config() also accepts, from config/password.inc.php. Variables in
      * the host (%h...) are replaced as the password plugin does.
      */
-    private function db_dsn(rcmail $rcmail): string
+    private static function db_dsn($rcmail): string
     {
         $dsn = (string) $rcmail->config->get('politicas_webmail_db_dsn');
         if ($dsn === '') {
@@ -305,7 +354,8 @@ class politicas_webmail extends rcube_plugin
      */
     public function sieve_checker(): ?callable
     {
-        if (!$this->policy()['block']) {
+        $policy = $this->policy();
+        if (!$policy['block'] && !$policy['lock']) {
             return null;
         }
 
@@ -320,12 +370,14 @@ class politicas_webmail extends rcube_plugin
      * unchanged: what is already saved goes on (the plan of 22/12/2026), and the mailbox can still
      * rename, disable or delete that rule and change the other ones, but cannot create, widen or
      * re-enable one. Activation ($name null) accepts no redirect outside.
+     * With the panel lock ('lock'), the same holds for every redirect, wherever it goes.
      *
      * @param callable|null $loader
      */
     public function check_sieve(string $script, $loader, int $depth, ?string $name = null): ?string
     {
-        if (!$this->policy()['block']) {
+        $policy = $this->policy();
+        if (!$policy['block'] && !$policy['lock']) {
             return null;
         }
 
@@ -336,7 +388,7 @@ class politicas_webmail extends rcube_plugin
 
         $saved = null;
         foreach ($scan['redirects'] as $k => $target) {
-            if ($this->address_allowed($target)) {
+            if (!$policy['lock'] && $this->address_allowed($target)) {
                 continue;
             }
             // a target built at run time ("${...}") is never taken as already saved: a change elsewhere
@@ -350,7 +402,7 @@ class politicas_webmail extends rcube_plugin
                 }
             }
 
-            return $this->sieve_refused($target);
+            return $this->sieve_refused($target, $policy['lock'] ? 'filtro_trava_painel' : 'filtro_bloqueado');
         }
 
         // a script of the user included here runs too (global scripts are the admin's)
@@ -400,10 +452,32 @@ class politicas_webmail extends rcube_plugin
             rcmail::get_instance()->output->show_message('politicas_webmail.' . $this->label($label), 'error', [
                 'dominios' => '@' . implode(', @', $this->policy()['domains']),
                 'destino' => $target,
+                'painel' => implode(', ', $this->policy()['panel_redirect']),
             ], false);
         }
 
         return $target;
+    }
+
+    /**
+     * template_object hooks of the forms that create Sieve rules (Filters, Forward, Out of Office):
+     * when the panel redirects this mailbox without a copy, the form starts with a notice, because
+     * the messages never reach the mailbox and none of these rules would run.
+     */
+    public function panel_notice($args)
+    {
+        if (empty($_SESSION['user_id'])) {
+            return $args;
+        }
+
+        $destinations = $this->policy()['panel_redirect'];
+        if ($destinations) {
+            $text = $this->gettext(['name' => 'aviso_painel', 'vars' => ['painel' => implode(', ', $destinations)]]);
+            $args['content'] = html::div(['class' => 'boxwarning mf-aviso-painel', 'role' => 'note'], rcube::Q($text))
+                . $args['content'];
+        }
+
+        return $args;
     }
 
     private function refuse_sending(array $args, string $label): array

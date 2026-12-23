@@ -45,6 +45,17 @@ class rcube_sieve
      */
     public $policy_check;
 
+    /**
+     * mARTdesign: optional callback run after every write that worked (save, save_script, copy,
+     * activate, deactivate, remove; plugin redirecionamentos_painel, which keeps the panel's list
+     * of the mailbox's redirects): function (string $active, string $text): void, with the name of
+     * the active script after the write ('' when there is none) and its text. It cannot undo or
+     * refuse the write, and an error in it never turns a write that worked into a failure.
+     *
+     * @var callable|null
+     */
+    public $after_write;
+
     public const ERROR_CONNECTION = 1;
     public const ERROR_LOGIN = 2;
     public const ERROR_NOT_EXISTS = 3; // script not exists
@@ -179,6 +190,8 @@ class rcube_sieve
             return $this->_set_error(self::ERROR_INSTALL);
         }
 
+        $this->written();
+
         return true;
     }
 
@@ -218,7 +231,42 @@ class rcube_sieve
             return $this->_set_error(self::ERROR_INSTALL);
         }
 
+        $this->written();
+
         return true;
+    }
+
+    /**
+     * mARTdesign: runs $after_write (if set) with the active script after a write that worked.
+     * Reads through the connection directly, so that the error state of this object (which the
+     * caller may look at) does not change.
+     */
+    private function written()
+    {
+        if (!is_callable($this->after_write)) {
+            return;
+        }
+
+        try {
+            $active = $this->sieve->getActive();
+            if ($active instanceof \PEAR_Error) {
+                throw new \Exception('cannot read the active script name: ' . $active->getMessage());
+            }
+            $active = is_string($active) ? $active : '';
+            $text = '';
+            if ($active !== '') {
+                $text = $this->sieve->getScript($active);
+                if ($text instanceof \PEAR_Error) {
+                    throw new \Exception("cannot read the active script {$active}: " . $text->getMessage());
+                }
+            }
+            call_user_func($this->after_write, $active, (string) $text);
+        } catch (\Throwable $e) {
+            \rcube::raise_error([
+                'code' => 500,
+                'message' => 'managesieve: after the write, the redirect list was not updated: ' . $e->getMessage(),
+            ], true, false);
+        }
     }
 
     /**
@@ -298,6 +346,8 @@ class rcube_sieve
 
         $this->active = $name;
 
+        $this->written();
+
         return true;
     }
 
@@ -317,6 +367,8 @@ class rcube_sieve
         }
 
         $this->active = null;
+
+        $this->written();
 
         return true;
     }
@@ -356,6 +408,8 @@ class rcube_sieve
         }
 
         $this->list = null;
+
+        $this->written();
 
         return true;
     }
