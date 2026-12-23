@@ -700,10 +700,13 @@ html.dark-mode body.task-login {
             min-width: 44px;
             margin: 0 0 0 -1px;
             padding: 0 12px;
-            border-radius: 0 10px 10px 0;
-            border: 1px solid var(--mf-border);
-            background-color: var(--mf-surface);
-            color: var(--mf-text-body);
+            // !important no raio, na borda, no fundo e na cor: o ui.js do Elastic põe "btn btn-secondary" no
+            // botão, e o tema força esses quatro com !important no .btn e no .btn-secondary (o raio nos quatro
+            // cantos e o fundo cinza). Assim o OK completa o seletor: cantos de dentro retos, mesma cor
+            border-radius: 0 10px 10px 0 !important;
+            border: 1px solid var(--mf-border) !important;
+            background-color: var(--mf-surface) !important;
+            color: var(--mf-text-body) !important;
             font-size: 0.8125rem;
             font-weight: 600;
             line-height: 1;
@@ -713,9 +716,9 @@ html.dark-mode body.task-login {
             &:hover {
                 position: relative; // a borda do realce fica por cima da do vizinho
                 z-index: 1;
-                color: var(--mf-text-primary);
-                border-color: var(--mf-accent);
-                background-color: var(--mf-surface-hover);
+                color: var(--mf-text-primary) !important;
+                border-color: var(--mf-accent) !important;
+                background-color: var(--mf-surface-hover) !important;
             }
 
             &:focus-visible {
