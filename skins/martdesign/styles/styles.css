@@ -7354,10 +7354,10 @@ html.dark-mode body.task-login .md-login-lang .md-login-lang-ok {
   min-width: 44px;
   margin: 0 0 0 -1px;
   padding: 0 12px;
-  border-radius: 0 10px 10px 0;
-  border: 1px solid var(--mf-border);
-  background-color: var(--mf-surface);
-  color: var(--mf-text-body);
+  border-radius: 0 10px 10px 0 !important;
+  border: 1px solid var(--mf-border) !important;
+  background-color: var(--mf-surface) !important;
+  color: var(--mf-text-body) !important;
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1;
@@ -7369,9 +7369,9 @@ html.dark-mode .task-login .md-login-lang .md-login-lang-ok:hover,
 html.dark-mode body.task-login .md-login-lang .md-login-lang-ok:hover {
   position: relative;
   z-index: 1;
-  color: var(--mf-text-primary);
-  border-color: var(--mf-accent);
-  background-color: var(--mf-surface-hover);
+  color: var(--mf-text-primary) !important;
+  border-color: var(--mf-accent) !important;
+  background-color: var(--mf-surface-hover) !important;
 }
 .task-login .md-login-lang .md-login-lang-ok:focus-visible,
 html.dark-mode .task-login .md-login-lang .md-login-lang-ok:focus-visible,
